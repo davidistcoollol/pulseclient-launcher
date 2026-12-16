@@ -67,7 +67,7 @@ static PACK_26_3: Pack = Pack {
     loader: Loader::Fabric("0.20.1"),
     index: include_str!("../../packs/26.3/modrinth.index.json"),
     overrides: &[
-        ("mods/pulseclient-0.12.1.jar", include_bytes!("../../packs/26.3/overrides/mods/pulseclient-0.12.1.jar"), false),
+        ("mods/pulseclient-0.12.2.jar", include_bytes!("../../packs/26.3/overrides/mods/pulseclient-0.12.2.jar"), false),
         // the player's own options win after the first start
         ("options.txt", include_bytes!("../../packs/26.3/overrides/options.txt"), true),
     ],
