@@ -1,0 +1,54 @@
+# PulseClient Launcher
+
+A small, free launcher for Minecraft: Java Edition, made for weak laptops. Pick a version, press Play:
+it installs the original game, Java and the [PulseClient](https://github.com/davidistcoollol/pulseclient)
+performance pack, and closes its window while you play to leave the memory to the game.
+
+> **In development, no download yet.** The launcher needs access to the Minecraft sign-in service.
+> The request was sent to Mojang in December 2026. Until it is approved, nobody can play with it.
+> Please use the [PulseClient modpack](https://github.com/davidistcoollol/pulseclient/releases) with
+> Prism Launcher or the Modrinth App for now.
+
+![Choosing a Minecraft version](docs/play.png)
+![Adding mods from Modrinth](docs/mods.png)
+
+## What it does
+
+| Minecraft | Mod loader | Pack |
+|---|---|---|
+| 26.3 | Fabric | PulseClient, Sodium, Lithium and more |
+| 1.12.2 | Cleanroom (a Forge successor) | Nothirium, VintageFix, Alfheim and more |
+
+- Downloads the original game files from Mojang, and the mods from the places their authors publish them
+  (Modrinth, GitHub). Game files and pack mods are checked with SHA-1. Mods are only loaded on top, the game file is not changed.
+- Mods tab: switch mods on and off, search Modrinth, install a mod together with what it needs.
+- Shows the live game log and, if the game does not start, a short reason.
+
+## Sign-in and privacy
+
+- You sign in on Microsoft's own page in your browser. The launcher never sees your password.
+- It only uses the sign-in to get your player name and to check that you own Minecraft: Java Edition.
+  **You cannot play without an account that owns the game.**
+- The sign-in is stored on your PC only, encrypted for your Windows user, and removed when you sign out.
+- No ads, no tracking, no server of our own. The code is in [`src-tauri/src/auth.rs`](src-tauri/src/auth.rs).
+
+## Build
+
+Windows only for now. Needs Rust (stable), Node.js and the Visual Studio C++ build tools.
+
+```
+npm install
+npm run dev      # run
+npm run build    # installer in src-tauri/target/release/bundle/nsis
+```
+
+Rust + Tauri 2, and a plain HTML/CSS/JS page without a framework. Everything it installs is in
+`%APPDATA%\PulseClient`. The library and mod lists for 1.12.2 come from `tools/make_1122.py`;
+`tools/check_ui.py` compares the mod list on the page with the packs.
+
+## Feedback
+
+Please use [Issues](../../issues). Pull requests are not accepted at the moment.
+See [LICENSE](LICENSE) for what you may do with the code.
+
+PulseClient is not an official Minecraft product and is not approved by or associated with Mojang or Microsoft.

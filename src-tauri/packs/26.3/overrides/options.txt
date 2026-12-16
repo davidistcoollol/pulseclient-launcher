@@ -1,0 +1,7 @@
+renderDistance:8
+simulationDistance:5
+graphicsMode:0
+particles:1
+entityShadows:false
+biomeBlendRadius:1
+mipmapLevels:0

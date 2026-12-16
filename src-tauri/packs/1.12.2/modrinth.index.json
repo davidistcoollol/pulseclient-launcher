@@ -1,0 +1,132 @@
+{
+  "formatVersion": 1,
+  "game": "minecraft",
+  "versionId": "0.1.0",
+  "name": "PulseClient 1.12.2",
+  "summary": "Lightweight performance client",
+  "files": [
+    {
+      "path": "mods/!Red-Core-MC-1.8-1.12-0.7.1.jar",
+      "hashes": {
+        "sha1": "d272efd0c807908138edbac8e6cb2d90127ac01a",
+        "sha512": "8b79ce7ff3c7e1a02e2738c7d2200c34f36e3009234606a69f8c1b5dab805d8d742823e04064d155f477d8c4a97aecc0fc9367b90f2416fa841be77ccc2d4b07"
+      },
+      "env": {
+        "client": "required",
+        "server": "unsupported"
+      },
+      "downloads": [
+        "https://cdn.modrinth.com/data/iRzbJEus/versions/Y54POAPw/%21Red-Core-MC-1.8-1.12-0.7.1.jar"
+      ],
+      "fileSize": 149374
+    },
+    {
+      "path": "mods/+Fugue-0.25.5.jar",
+      "hashes": {
+        "sha1": "8c661236653a55279b5d195dc7f7b8aa003a2c3b",
+        "sha512": "5aa60964b586f4d0cedff6bb066c2c648bb93f05a578a448e3aed27171e6e5ee7b8089109ae3501856d202cfbdc4729e7b1cd895880b90c9733a1be32e54ac65"
+      },
+      "env": {
+        "client": "required",
+        "server": "unsupported"
+      },
+      "downloads": [
+        "https://cdn.modrinth.com/data/vylTACsh/versions/ijk8Zy92/%2BFugue-0.25.5.jar"
+      ],
+      "fileSize": 313503
+    },
+    {
+      "path": "mods/Alfheim-1.6.jar",
+      "hashes": {
+        "sha1": "15aaa39a13e18ab2f29456b25fd9732da1949329",
+        "sha512": "0911b09fa949ac29d998437322e28fbc66f5230ed1de9d69c7d27dd44afb5aa864e108bfcacee8097069b3e47bc5891ce80f941f1d611872ed19b24ab41192a5"
+      },
+      "env": {
+        "client": "required",
+        "server": "unsupported"
+      },
+      "downloads": [
+        "https://cdn.modrinth.com/data/srzJgOEn/versions/CbatFFab/Alfheim-1.6.jar"
+      ],
+      "fileSize": 70512
+    },
+    {
+      "path": "mods/entityculling-1.12.2-1.6.3.jar",
+      "hashes": {
+        "sha1": "fb22f03b297ca7b1bb7c6d5948e46c12e0a24446",
+        "sha512": "97c4def2a2979a0ba61c0fb016762756cf8361cdff651558dbb91cbe3d8627c388436d31ec2b93ff62df99a7ff589033184db4e6f298f4b8fdd4acf4c83ba202"
+      },
+      "env": {
+        "client": "required",
+        "server": "unsupported"
+      },
+      "downloads": [
+        "https://cdn.modrinth.com/data/NNAgCjsB/versions/knltv3Vh/entityculling-1.12.2-1.6.3.jar"
+      ],
+      "fileSize": 41478
+    },
+    {
+      "path": "mods/Nothirium-1.12.2-0.4.9-beta.jar",
+      "hashes": {
+        "sha1": "b70d60e9ebd5e84962c4ddd6abfd2bbde178cafb",
+        "sha512": "c7101c7bc166ac1a4824c038643b9052194a36d23ba492f6f1b965b8165c2214b2adb3ec57ed738b067d67c37588c54ba7309123eb8dd0edce97e7e679433941"
+      },
+      "env": {
+        "client": "required",
+        "server": "unsupported"
+      },
+      "downloads": [
+        "https://cdn.modrinth.com/data/IhV0znaZ/versions/s9WsUXE1/Nothirium-1.12.2-0.4.9-beta.jar"
+      ],
+      "fileSize": 208286
+    },
+    {
+      "path": "mods/RenderLib-1.12.2-1.4.5.jar",
+      "hashes": {
+        "sha1": "da121ecfd63ea615de9a26276614bb0ab9306d95",
+        "sha512": "2f766fc57e8d8336ff1b58366d1a182e0f1c7bb8df2043b8110f02d605e180429853fda065e977941d4998b4f04f9b62b766431b46e96f677b1d1e5fff40ff7c"
+      },
+      "env": {
+        "client": "required",
+        "server": "unsupported"
+      },
+      "downloads": [
+        "https://cdn.modrinth.com/data/U0xnRzCg/versions/vB2R8SDX/RenderLib-1.12.2-1.4.5.jar"
+      ],
+      "fileSize": 290334
+    },
+    {
+      "path": "mods/scalar-1.12.2-2.11.1.jar",
+      "hashes": {
+        "sha1": "8a5f2e16e9427ec7e55c315e511cfce5ba5fbb11",
+        "sha512": "c5a3d60a5ca48e821ac7ad8d7dd16ec6a8793c4b06059e9fabe87937296e18038ed722a2d38adf2f6ea4d3725e079de34408b00e63fad1e58573ae127476ec7c"
+      },
+      "env": {
+        "client": "required",
+        "server": "unsupported"
+      },
+      "downloads": [
+        "https://github.com/CleanroomMC/Scalar/releases/download/2.11.1/scalar-1.12.2-2.11.1.jar"
+      ],
+      "fileSize": 25467221
+    },
+    {
+      "path": "mods/vintagefix-0.7.2.jar",
+      "hashes": {
+        "sha1": "16cab7d8e035a69733fe6c620bdd228cfe570fae",
+        "sha512": "2e9e4734e38169c5f2ae815be47d4de5710c019ec70923b2c8f3fcaf7f55672630e4895391fac05c29313b2b592749dfd4b9dee35f353e8e9030ea869a42aac9"
+      },
+      "env": {
+        "client": "required",
+        "server": "unsupported"
+      },
+      "downloads": [
+        "https://cdn.modrinth.com/data/e6vNsbAm/versions/CutuuVKA/vintagefix-0.7.2.jar"
+      ],
+      "fileSize": 1045123
+    }
+  ],
+  "dependencies": {
+    "minecraft": "1.12.2"
+  }
+}

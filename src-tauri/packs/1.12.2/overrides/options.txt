@@ -1,0 +1,12 @@
+version:1343
+renderDistance:8
+particles:1
+maxFps:60
+fancyGraphics:false
+ao:1
+renderClouds:fast
+enableVsync:false
+useVbo:true
+mipmapLevels:0
+entityShadows:false
+tutorialStep:none

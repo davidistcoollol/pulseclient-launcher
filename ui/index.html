@@ -1,0 +1,515 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PulseClient Launcher (preview)</title>
+<style>
+:root{
+  --ground:#121316; --panel:#1a1c20; --raised:#24272c; --line:#30343b;
+  --text:#eceef1; --muted:#a0a6b0; --accent:#ff5a5f; --accent-2:#c9283e; --on-accent:#22060a;
+  --warn:#f2b84b; --ok:#5ecb8c; --err:#ff8080; --err-bg:#3a1a1e; --console:#0c0d0f;
+  --display:Bahnschrift,"Segoe UI Variable Display","Segoe UI",sans-serif;
+  --body:"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;
+  --mono:"Cascadia Mono",Consolas,monospace;
+  --fs-s:13px; --fs-m:15px; --fs-l:18px; --fs-xl:24px; --fs-xxl:32px;
+  color-scheme:dark;
+}
+[data-theme=light]{
+  --ground:#f1f2f4; --panel:#ffffff; --raised:#e6e8ec; --line:#d3d6dc;
+  --text:#1a1c20; --muted:#59606b; --accent:#f0474d; --accent-2:#b81f35; --on-accent:#1c0407;
+  --warn:#8a5a00; --ok:#1c7a46; --err:#b3202e; --err-bg:#fde8ea; --console:#ffffff; color-scheme:light;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0;overflow:hidden}
+body{background:var(--ground);color:var(--text);font:var(--fs-m)/1.45 var(--body)}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:0;padding:0}
+button:disabled{cursor:default}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+/* the page is the whole Tauri window */
+.app{height:100vh;display:grid;grid-template-rows:56px minmax(0,1fr) auto;overflow:hidden}
+
+/* header */
+header{display:flex;align-items:center;gap:24px;padding:0 8px 0 24px;border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:8px;font:600 var(--fs-l) var(--display)}
+.brand svg{width:28px;height:28px}
+nav{display:flex;height:100%;gap:4px}
+nav button{padding:0 16px;color:var(--muted);position:relative;font-size:var(--fs-m)}
+nav button:hover{color:var(--text)}
+nav button[aria-current=page]{color:var(--text);font-weight:600}
+nav button[aria-current=page]::after{content:"";position:absolute;left:16px;right:16px;bottom:0;height:3px;background:var(--accent)}
+.right{margin-left:auto;display:flex;align-items:center;gap:8px}
+.account{display:flex;align-items:center;gap:8px;padding:8px 12px 8px 8px;border-radius:8px}
+.account:hover{background:var(--raised)}
+.account canvas{width:24px;height:24px;image-rendering:pixelated;border-radius:4px}
+.win{display:flex;color:var(--muted)}
+.win button{width:40px;height:40px;display:grid;place-items:center;border-radius:8px;color:var(--muted)}
+.win button:hover{background:var(--raised);color:var(--text)}
+.win #winClose:hover{background:#c42b1c;color:#fff}
+.win svg{width:11px;height:11px}
+
+main{min-height:0;display:flex;flex-direction:column}
+.view{flex:1;min-height:0;display:flex;flex-direction:column}
+
+/* play: version cards */
+.versions{flex:1;min-height:0;overflow:auto;padding:24px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;align-content:safe center;width:100%;max-width:1168px;margin:0 auto}
+.version{position:relative;border-radius:8px;overflow:hidden;background:var(--panel);display:flex;flex-direction:column;text-align:left;box-shadow:inset 0 0 0 1px var(--line)}
+.version canvas{width:100%;height:auto;aspect-ratio:16/9;image-rendering:pixelated;display:block}
+.version .check{position:absolute;top:16px;right:16px;width:32px;height:32px;border-radius:50%;background:var(--accent);color:var(--on-accent);display:grid;place-items:center}
+.version:not([aria-checked=true]) .check{display:none}
+.version .meta{display:flex;align-items:baseline;gap:16px;padding:16px 24px}
+.version b{font:600 var(--fs-xxl)/1 var(--display);font-variant-numeric:tabular-nums}
+.version .meta span{color:var(--muted)}
+.version::after{content:"";position:absolute;inset:0;border-radius:8px;pointer-events:none}
+.version:hover::after{box-shadow:inset 0 0 0 2px var(--muted)}
+.version[aria-checked=true]::after{box-shadow:inset 0 0 0 3px var(--accent)}
+.version:focus-visible{outline-offset:4px}
+
+/* bottom bar: always visible, Play always reachable */
+.bar{display:flex;align-items:center;gap:24px;padding:16px 24px;background:var(--panel);border-top:1px solid var(--line)}
+.bar .info{min-width:0}
+.bar .info strong{display:block;font-size:var(--fs-m);font-weight:600}
+.bar .info small{display:block;color:var(--muted);font-size:var(--fs-s);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar .actions{margin-left:auto;display:flex;gap:8px;align-items:center}
+.play{min-width:200px;background:var(--accent);color:var(--on-accent);font:600 var(--fs-xl)/1 var(--display);padding:16px 40px;border-radius:8px}
+.play:hover:not(:disabled){filter:brightness(1.09)} .play:active:not(:disabled){transform:translateY(1px)}
+.play:disabled{background:var(--raised);color:var(--muted)}
+.btn{background:var(--raised);padding:8px 16px;border-radius:8px;white-space:nowrap}
+.btn:hover:not(:disabled){box-shadow:inset 0 0 0 1px var(--muted)}
+.btn:active:not(:disabled),.seg button:active:not(:disabled),nav button:active,.sw:active:not(:disabled),.version:active{transform:translateY(1px)}
+.btn:active:not(:disabled),.seg button:active:not(:disabled){filter:brightness(.92)}
+.btn.main{background:var(--accent);color:var(--on-accent);font-weight:600}
+.btn:disabled{color:var(--muted);background:none}
+
+/* launch */
+.launch-top{flex:none;padding:24px 24px 8px}
+.launch-top h1{font:600 var(--fs-xl)/1.2 var(--display);margin:0}
+.launch-top p{margin:4px 0 0;color:var(--muted)}
+.pulse{display:block;width:100%;height:56px;margin-top:8px}
+.pulse path{fill:none;stroke-width:4;stroke-linejoin:miter;stroke-miterlimit:8;vector-effect:non-scaling-stroke}
+.pulse .track{stroke:var(--line)} .pulse .fill{stroke:var(--accent);transition:stroke-dashoffset .25s linear}
+.failed .pulse .fill{stroke:var(--err)}
+.reason{margin:16px 24px 0;padding:16px;border-radius:8px;background:var(--err-bg);display:flex;align-items:center;gap:16px}
+.reason svg{flex:none;width:24px;height:24px;color:var(--err)}
+.reason .txt{flex:1} .reason b{display:block;color:var(--err)} .reason span{color:var(--text)}
+.console{flex:1;min-height:96px;overflow:auto;margin:16px 24px 0;background:var(--console);border-radius:8px;padding:8px 16px;font:var(--fs-s)/1.6 var(--mono);box-shadow:inset 0 0 0 1px var(--line)}
+.console div{white-space:pre-wrap;overflow-wrap:anywhere}
+.console .t{color:var(--muted)} .console .l{color:var(--text)} .console .w{color:var(--warn)} .console .g{color:var(--ok)} .console .e{color:var(--err)}
+.launch-bar{flex:none;display:flex;align-items:center;gap:8px;padding:16px 24px}
+.launch-bar label{display:flex;gap:8px;align-items:center;margin-right:auto;color:var(--muted)}
+input[type=checkbox]{accent-color:var(--accent);width:16px;height:16px}
+
+/* mods */
+.tools{flex:none;display:flex;flex-wrap:wrap;gap:16px;padding:24px 24px 16px;align-items:center}
+.seg{display:flex;background:var(--panel);border-radius:8px;padding:4px;box-shadow:inset 0 0 0 1px var(--line)}
+.seg button{padding:4px 16px;border-radius:6px;color:var(--muted)}
+.seg button:hover:not(:disabled){color:var(--text)}
+.seg button[aria-pressed=true]{background:var(--raised);color:var(--text);font-weight:600}
+.seg button:disabled{opacity:.6}
+.search{flex:1;min-width:192px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 16px}
+.search::placeholder{color:var(--muted)}
+.list{flex:1;min-height:0;overflow:auto;padding:0 24px 24px}
+.list h2,.settings h2{font:600 var(--fs-s) var(--body);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.list h2{margin:24px 0 8px}
+.list h2 span{font-weight:400;margin-left:4px}
+.row{display:flex;align-items:center;gap:16px;padding:8px 0;border-bottom:1px solid var(--line)}
+.defs{position:absolute}
+.tile{flex:none;width:40px;height:40px;border-radius:8px;background:var(--raised);display:grid;place-items:center}
+.tile svg{width:32px;height:32px} .tile img{width:40px;height:40px;border-radius:8px;object-fit:cover}
+.tile.idn{background:hsl(var(--h) 22% 19%);color:hsl(var(--h) 62% 66%)} .tile.idn svg{width:24px;height:24px;shape-rendering:crispEdges}
+[data-theme=light] .tile.idn{background:hsl(var(--h) 45% 92%);color:hsl(var(--h) 55% 38%)}
+.row .txt{flex:1;min-width:0}
+.row .txt b{display:block;font-weight:600}
+.row .txt small{display:block;color:var(--muted);font-size:var(--fs-s);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row .ver{color:var(--muted);font-size:var(--fs-s);font-variant-numeric:tabular-nums;width:88px;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row .state{color:var(--muted);font-size:var(--fs-s);width:48px;text-align:center}
+.row .txt small.bad{color:var(--warn)}
+.row .txt small .new{color:var(--text);font-weight:600}
+.row.incompatible .tile{opacity:.5}
+.sw:disabled{opacity:.5;cursor:default}
+/* add mods: result cards */
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(352px,1fr));gap:8px}
+.card{display:flex;align-items:center;gap:16px;padding:16px;background:var(--panel);border-radius:8px;box-shadow:inset 0 0 0 1px var(--line)}
+.card .txt{flex:1;min-width:0} .card .txt b{display:block;font-weight:600}
+.card .txt small{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;color:var(--muted);font-size:var(--fs-s)}
+.card .btn{min-width:104px}
+.notice{margin-top:16px;padding:24px;border-radius:8px;background:var(--panel);box-shadow:inset 0 0 0 1px var(--line);display:flex;align-items:center;gap:16px}
+.notice .txt{flex:1} .notice b{display:block;font-weight:600} .notice span{color:var(--muted)}
+.search:disabled{opacity:.6}
+.row.off .txt b{color:var(--muted)}
+.empty{padding:32px 4px;color:var(--muted)}
+.sw{flex:none;width:48px;height:24px;border-radius:12px;background:var(--raised);position:relative;box-shadow:inset 0 0 0 1px var(--line)}
+.sw::after{content:"";position:absolute;top:4px;left:4px;width:16px;height:16px;border-radius:50%;background:var(--muted);transition:transform .15s}
+.sw:hover{box-shadow:inset 0 0 0 1px var(--muted)}
+.sw[aria-checked=true]{background:var(--accent);box-shadow:none}
+.sw[aria-checked=true]::after{transform:translateX(24px);background:var(--on-accent)}
+
+/* settings */
+.settings{overflow:auto;padding:8px 24px 24px}
+.settings h2{margin:24px auto 0;max-width:880px;width:100%}
+.set{display:flex;align-items:center;gap:24px;padding:16px 0;border-bottom:1px solid var(--line);max-width:880px;width:100%;margin:0 auto}
+.set .txt{flex:1;min-width:0} .set b{font-weight:600;display:block} .set small{color:var(--muted);font-size:var(--fs-s);display:block;max-width:56ch}
+.set.wrap{flex-wrap:wrap}
+.ram{display:flex;align-items:center;gap:16px} .ram input{width:208px;accent-color:var(--accent)} .ram output{font:600 var(--fs-l) var(--display);width:64px;text-align:right}
+.path{font:var(--fs-s) var(--mono);color:var(--muted)}
+.java-details{flex-basis:100%;margin:0;display:grid;grid-template-columns:max-content 1fr;gap:4px 24px;padding:16px;background:var(--panel);border-radius:8px;box-shadow:inset 0 0 0 1px var(--line);font-size:var(--fs-s)}
+.java-details dt{color:var(--muted)} .java-details dd{margin:0}
+.about{display:flex;align-items:center;gap:16px;padding:24px 0 8px;max-width:880px;width:100%;margin:0 auto}
+.about svg{width:40px;height:40px} .about b{display:block;font-weight:600} .about small{color:var(--muted);font-size:var(--fs-s)}
+
+.toast{position:fixed;left:50%;bottom:112px;transform:translateX(-50%);background:var(--text);color:var(--ground);padding:8px 16px;border-radius:8px;font-weight:600}
+@media(max-width:760px){.win,.account span{display:none} header{gap:8px;padding-left:16px} .brand span{display:none} .versions,.list,.tools,.bar,.settings{padding-left:16px;padding-right:16px} .versions{grid-template-columns:1fr} .play{min-width:0;padding:16px 32px} .set{flex-wrap:wrap} nav button{padding:0 12px} .row .ver{display:none}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header data-tauri-drag-region>
+    <div class="brand"><svg viewBox="0 0 512 512" aria-hidden="true"><use href="#logo"/></svg><span>PulseClient</span></div>
+    <nav aria-label="Main">
+      <button data-view="play" aria-current="page">Play</button>
+      <button data-view="mods">Mods</button>
+      <button data-view="settings">Settings</button>
+    </nav>
+    <div class="right">
+      <button class="account" id="account"><canvas id="head" width="8" height="8" aria-hidden="true"></canvas><span id="accName">Player</span></button>
+      <div class="win">
+        <button id="winMin" aria-label="Minimize"><svg viewBox="0 0 11 11" aria-hidden="true"><path d="M0 5.5h11" stroke="currentColor"/></svg></button>
+        <button id="winMax" aria-label="Maximize"><svg viewBox="0 0 11 11" aria-hidden="true"><path d="M.5.5h10v10H.5z" fill="none" stroke="currentColor"/></svg></button>
+        <button id="winClose" aria-label="Close"><svg viewBox="0 0 11 11" aria-hidden="true"><path d="M.5.5l10 10M10.5.5l-10 10" stroke="currentColor"/></svg></button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="view" id="v-play">
+      <div class="versions" role="radiogroup" aria-label="Minecraft version"></div>
+    </section>
+
+    <section class="view" id="v-launch" hidden>
+      <div class="launch-top">
+        <h1 id="lTitle"></h1><p id="lStep" aria-live="polite"></p>
+        <svg class="pulse" viewBox="0 0 1000 56" preserveAspectRatio="none" aria-hidden="true">
+          <path class="track" d="M0 32H420L446 6L486 52L508 32H1000"/>
+          <path class="fill" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100" d="M0 32H420L446 6L486 52L508 32H1000"/>
+        </svg>
+      </div>
+      <div class="reason" id="reason" role="alert" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 7v6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><circle cx="12" cy="17" r="1.4" fill="currentColor"/></svg>
+        <div class="txt"><b id="reasonTitle">Minecraft ran out of memory.</b><span id="reasonText">Give it at least 2 GB in Settings, then try again.</span></div>
+        <button class="btn" id="toSettings">Open Settings</button>
+      </div>
+      <div class="console" id="log" tabindex="0" role="log" aria-label="Start log"></div>
+      <div class="launch-bar">
+        <label><input type="checkbox" id="onlyWarn"> Only show warnings and errors</label>
+        <button class="btn" id="copyLog">Copy log</button>
+        <button class="btn" id="stop">Stop</button>
+      </div>
+    </section>
+
+    <section class="view" id="v-mods" hidden>
+      <div class="tools">
+        <div class="seg" id="modVersion" role="group" aria-label="Minecraft version"></div>
+        <div class="seg" id="modTab" role="group" aria-label="Show">
+          <button data-tab="installed" aria-pressed="true">Installed</button><button data-tab="browse" aria-pressed="false">Add mods</button>
+        </div>
+        <input class="search" id="search" type="search" placeholder="Search mods" aria-label="Search mods">
+        <div class="seg" id="source" role="group" aria-label="Source" hidden><button aria-pressed="true">Modrinth</button><button aria-pressed="false" disabled>CurseForge (later)</button></div>
+      </div>
+      <div class="list" id="modList"></div>
+    </section>
+
+    <section class="view settings" id="v-settings" hidden>
+      <h2>Game</h2>
+      <div class="set"><div class="txt"><b>Memory</b><small id="ramHint"></small></div>
+        <div class="ram"><input id="ram" type="range" min="1" max="6" step="0.5" value="2" aria-label="Memory for Minecraft"><output id="ramOut"></output></div></div>
+      <div class="set wrap"><div class="txt"><b>Java</b><small>Picked and downloaded by itself for each version.</small></div>
+        <button class="btn" id="javaBtn" aria-expanded="false" aria-controls="javaDetails">Details</button>
+        <dl class="java-details" id="javaDetails" hidden>
+          <dt>Minecraft 26.3</dt><dd>Java 25 (Microsoft Build)</dd>
+          <dt>Minecraft 1.12.2</dt><dd>Java 25 (Microsoft Build)</dd>
+          <dt>Folder</dt><dd class="path" id="pathJava">%APPDATA%\PulseClient\java</dd>
+        </dl></div>
+
+      <h2>Launcher</h2>
+      <div class="set"><div class="txt"><b>Look</b></div>
+        <div class="seg" id="theme" role="group" aria-label="Look"><button data-v="dark" aria-pressed="true">Dark</button><button data-v="light" aria-pressed="false">Light</button></div></div>
+      <div class="set"><div class="txt"><b>Close when the game starts</b><small>Frees memory for Minecraft. Opens again if the game crashes.</small></div>
+        <button class="sw" id="swClose" role="switch" aria-checked="true" aria-label="Close when the game starts"></button></div>
+      <div class="set"><div class="txt"><b>Show the start log</b><small>See what loads while Minecraft starts.</small></div>
+        <button class="sw" id="swLog" role="switch" aria-checked="true" aria-label="Show the start log"></button></div>
+
+      <h2>Advanced</h2>
+      <div class="set"><div class="txt"><b>Game folder</b><small class="path" id="pathGame">%APPDATA%\PulseClient</small></div>
+        <button class="btn" data-open="game">Open folder</button></div>
+      <div class="set"><div class="txt"><b>Logs and crash reports</b><small class="path" id="pathLogs">%APPDATA%\PulseClient\logs</small></div>
+        <button class="btn" data-open="logs">Open folder</button></div>
+
+      <div class="about"><svg viewBox="0 0 512 512" aria-hidden="true"><use href="#logo"/></svg>
+        <div><b>PulseClient Launcher</b><small id="aboutVer"></small></div></div>
+    </section>
+  </main>
+
+  <footer class="bar">
+    <div class="info"><strong id="barTitle"></strong><small id="barSub"></small></div>
+    <div class="actions"><button class="play" id="playBtn">Play</button></div>
+  </footer>
+</div>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<svg class="defs" width="0" height="0" aria-hidden="true"><defs>
+  <clipPath id="hex"><path d="M256 20 460 138V374L256 492 52 374V138Z"/></clipPath>
+  <mask id="cut" maskUnits="userSpaceOnUse" x="0" y="0" width="512" height="512"><rect width="512" height="512" fill="#fff"/><path d="M-40 272H158L212 148 292 372 340 272H560" fill="none" stroke="#000" stroke-width="44" stroke-miterlimit="10"/></mask>
+  <symbol id="logo" viewBox="0 0 512 512"><g clip-path="url(#hex)" mask="url(#cut)"><rect width="512" height="512" fill="#c9283e"/><path d="M-40 272H158L212 148 292 372 340 272H560V-40H-40Z" fill="#ff5a5f"/></g></symbol>
+</defs></svg>
+
+<script>
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const PULSE="0.12.1"; // from pulseclient-mod/CHANGELOG.md
+/* 26.3 = pulseclient-mod/pack (modrinth.index.json + own jar): 25 mods.
+   1.12.2 = src-tauri/packs/1.12.2 (Cleanroom): 9 mods. [name, text, group, version, needed, Modrinth id]; tools/check_ui.py compares it with the packs */
+const VERSIONS={
+ "26.3":{sub:"PulseClient "+PULSE,loader:"Fabric Loader 0.20.1",java:"Java 25",mods:[
+  ["PulseClient","Low-FPS mode and lighter distant details","Core",PULSE,1,""],
+  ["Fabric API","Needed by most mods","Core","0.169.0",1,"P7dR8mSH"],
+  ["Sodium","Much faster rendering","Core","0.9.4",1,"AANobbMI"],
+  ["Lithium","Faster game logic","Performance","0.26.6",0,"gvQqBUqZ"],
+  ["FerriteCore","Uses less memory","Performance","9.0.0",0,"uXXizFIs"],
+  ["ImmediatelyFast","Faster menus, text and HUD","Performance","1.17.1",0,"5ZwdcRci"],
+  ["Entity Culling","Skips mobs you cannot see","Performance","1.12.3",0,"NNAgCjsB"],
+  ["MoreCulling","Skips hidden block faces","Performance","1.9.2",0,"51shyZVL"],
+  ["BadOptimizations","Many small speedups","Performance","3.0.2",0,"g96Z4WVZ"],
+  ["ScalableLux","Faster light updates","Performance","0.3.0",0,"Ps1zyz6x"],
+  ["Krypton","Lighter network code","Performance","0.3.2",0,"fQEb0iXm"],
+  ["ModernFix","Faster start, less memory","Performance","5.27.21",0,"TjSm1wrD"],
+  ["Better Block Entities","Faster chests and signs","Performance","1.4.1",0,"ONZm0H7Y"],
+  ["Dynamic FPS","Saves power in the background","Performance","3.11.11",0,"LQ3K71Q1"],
+  ["Sodium Extra","More video settings","Menus and tools","0.9.7",0,"PtjYWJkn"],
+  ["Reese's Sodium Options","Clearer video settings","Menus and tools","2.2.9",0,"Bh37bMuy"],
+  ["Mod Menu","Shows your mods in the game","Menus and tools","21.0.3",0,"mOgUt4GM"],
+  ["Chunky","Generates your world ahead of time","Menus and tools","1.5.116",0,"fALzjamp"],
+  ["FastQuit","Back to the menu while the world saves","Faster loading","3.1.5",0,"x1hIzbuY"],
+  ["Force Close Loading Screen","Closes the world loading screen sooner","Faster loading","2.3.7",0,"blWBX5n1"],
+  ["Language Reload","Switches language faster","Faster loading","1.7.8",0,"uLbm7CG6"],
+  ["Quick Pack","Loads resource packs faster","Faster loading","1.5.2",0,"pSISfJ4O"],
+  ["ResourcePackCached","Remembers loaded resource packs","Faster loading","1.3.0",0,"d4phKsx2"],
+  ["Cloth Config","Settings screens for other mods","Libraries","26.3.161",1,"9s6osm5g"],
+  ["Placeholder API","Text helper for other mods","Libraries","3.2.0",0,"eXts2L7r"]],
+  browse:[["AppleSkin","Shows how much food restores"],["Jade","Shows what you are looking at"],["Zoomify","Zoom key with smooth animation"],["Iris","Shader support"],["Mouse Tweaks","Faster inventory sorting"],["Simple Voice Chat","Talk to players near you"]]},
+ "1.12.2":{sub:"Cleanroom",loader:"Cleanroom Loader 0.7.20",java:"Java 25",mods:[
+  ["PulseClient","Keeps the FPS limit steady","Core","0.1.0",1,""],
+  ["Fugue","Makes older mods run on new Java","Core","0.25.5",1,"vylTACsh"],
+  ["Scalar","Scala support for older mods","Core","2.11.1",1,""],
+  ["Nothirium","Much faster rendering","Performance","0.4.9",0,"IhV0znaZ"],
+  ["VintageFix","Faster start, less memory","Performance","0.7.2",0,"e6vNsbAm"],
+  ["Alfheim","Faster light updates","Performance","1.6",0,"srzJgOEn"],
+  ["Entity Culling","Skips mobs you cannot see","Performance","1.6.3",0,"NNAgCjsB"],
+  ["RenderLib","Needed by Nothirium","Libraries","1.4.5",1,"U0xnRzCg"],
+  ["Red Core","Needed by Alfheim","Libraries","0.7.1",1,"iRzbJEus"]],
+  browse:[["JourneyMap","Map of your world"],["Just Enough Items","Look up recipes"],["Mouse Tweaks","Faster inventory sorting"],["Inventory Tweaks","Sorts your inventory"]]}
+};
+/* demo for the browser preview: one mod you added that does not fit 26.3 */
+let cur="26.3", view="play", tab="installed", run="idle", timer=null, offline=false, inst={},
+  added={"26.3":[["Continuity","Connected glass and bookshelves","Added by you","3.0.1",0,"","Needs Minecraft 26.2"]],"1.12.2":[]},
+  off={"26.3":new Set(["Continuity"])};
+const mid=m=>m[5]||m[0]; // what a mod is called in off and inst
+const count=v=>VERSIONS[v].mods.length+added[v].length-(off[v]?[...VERSIONS[v].mods,...added[v]].filter(m=>off[v].has(mid(m))).length:0);
+const ramGB=()=>+$("#ram").value;
+
+/* thumbnails: own pixel scenes, drawn once. Real screenshots replace them later. */
+function scene(c,v){
+  const W=c.width=150,H=c.height=84,g=c.getContext("2d");let s=v==="26.3"?7:41;const r=()=>(s=(s*16807)%2147483647)/2147483647;
+  const P=v==="26.3"?{sky:["#13233f","#1d3a5c","#2d5b78","#4d8a94"],sun:"#e8f2ee",far:"#1f4a56",mid:"#17613f",near:"#0f4a33",top:"#2b8a56",dirt:"#3a2f2d",leaf:["#1f7a4c","#2a9560"],log:"#2d2220",star:1}
+   :{sky:["#f7a35c","#f9bd74","#fbd596","#fde8bd"],sun:"#fff6dc",far:"#b98b8a",mid:"#86a54a",near:"#5f8f36",top:"#8dbb4c",dirt:"#7a5236",leaf:["#4f8a2c","#6ba53a"],log:"#5c3d25"};
+  P.sky.forEach((k,i)=>{g.fillStyle=k;g.fillRect(0,i*15,W,H)});
+  if(P.star)for(let i=0;i<38;i++){g.fillStyle="rgba(255,255,255,"+(.3+r()*.6)+")";g.fillRect(r()*W|0,r()*34|0,1,1)}
+  g.fillStyle=P.sun;g.fillRect(P.star?112:24,P.star?9:17,11,11);
+  g.fillStyle=P.star?"rgba(255,255,255,.10)":"rgba(255,255,255,.55)";[[18,13,26],[62,20,34],[104,27,22]].forEach(([x,y,w])=>{g.fillRect(x,y,w,3);g.fillRect(x+5,y-3,w-12,3)});
+  const hill=(b,a,f,q)=>x=>Math.round((b+Math.sin(x*f+q)*a+Math.sin(x*f*2.3+q*2)*a*.4)/3)*3;
+  const draw=(h,k,t)=>{for(let x=0;x<W;x+=3){const y=h(x);g.fillStyle=k;g.fillRect(x,y,3,H-y);if(t){g.fillStyle=t;g.fillRect(x,y,3,3)}}};
+  draw(hill(44,7,.05,1),P.far);draw(hill(55,5,.07,3),P.mid,P.top);
+  const n=hill(67,4,.045,.4);
+  for(let x=6;x<W;x+=12+(r()*15|0)){const X=x-x%3,y=n(X),h=9+(r()*3|0)*3;g.fillStyle=P.log;g.fillRect(X,y-h,3,h);for(let a=-6;a<=6;a+=3)for(let b=0;b<12;b+=3){if(Math.abs(a)===6&&(b===0||b===9))continue;g.fillStyle=P.leaf[r()*2|0];g.fillRect(X+a,y-h-9+b,3,3)}}
+  for(let x=0;x<W;x+=3){const y=n(x);g.fillStyle=P.top;g.fillRect(x,y,3,3);for(let Y=y+3;Y<H;Y+=3){g.fillStyle=r()<.2?P.near:P.dirt;g.fillRect(x,Y,3,3)}}
+}
+function head(){const g=$("#head").getContext("2d");const m=["hhhhhhhh","hhhhhhhh","hssssssh","ssssssss","swbssbws","sssnnsss","ssmmmmss","ssssssss"],k={h:"#3a2a20",s:"#c99673",w:"#fff",b:"#37598c",n:"#a8765a",m:"#8a5a48"};m.forEach((l,y)=>[...l].forEach((c,x)=>{g.fillStyle=k[c];g.fillRect(x,y,1,1)}))}
+
+/* views + URL hash (#play #starting #error #mods #mods-add #settings #light, combinable: #mods-add+light) */
+function show(v,keepHash){view=v;const launch=v==="play"&&run!=="idle";
+  $("#v-play").hidden=!(v==="play"&&!launch);$("#v-launch").hidden=!launch;$("#v-mods").hidden=v!=="mods";$("#v-settings").hidden=v!=="settings";
+  $$("nav button").forEach(b=>b.dataset.view===v?b.setAttribute("aria-current","page"):b.removeAttribute("aria-current"));
+  if(v==="mods")mods();if(v==="play")cards();bar();
+  if(!keepHash){const h=v==="mods"&&tab==="browse"?"mods-add":v==="play"&&run==="error"?"error":v==="play"&&run==="starting"?"starting":v;
+    history.replaceState(null,"","#"+h+(document.documentElement.dataset.theme==="light"?"+light":"")+(offline?"+offline":""))}}
+function route(){const p=location.hash.slice(1).split("+"),h=p[0];offline=p.includes("offline");$("#search").value=p.includes("empty")?"shaderpack":"";if(p.includes("light")||h==="light")theme("light");else if(p.includes("dark"))theme("dark");
+  if(h==="starting")launch(.6);else if(h==="error")launch(1,true);else if(h==="mods-add"){tab="browse";show("mods",1)}else if(h==="mods"){tab="installed";show("mods",1)}else if(h==="settings")show("settings",1);else{stopRun();show("play",1)}}
+
+function cards(){const el=$(".versions");
+  if(!el.children.length)Object.keys(VERSIONS).forEach(v=>{const b=document.createElement("button");b.className="version";b.setAttribute("role","radio");b.dataset.v=v;
+    b.innerHTML=`<canvas aria-hidden="true"></canvas><span class="check" aria-hidden="true"><svg viewBox="0 0 16 16" width="16" height="16"><path d="M3 8.5l3 3 7-7" fill="none" stroke="currentColor" stroke-width="2.4"/></svg></span><div class="meta"><b>${v}</b><span></span></div>`;scene(b.firstChild,v);
+    b.onclick=()=>{cur=v;cards();bar();persist()};b.ondblclick=()=>launch();el.append(b)});
+  [...el.children].forEach(b=>{const on=b.dataset.v===cur;b.setAttribute("aria-checked",on);b.tabIndex=on?0:-1;b.querySelector(".meta span").textContent=count(b.dataset.v)+" mods"})}
+$(".versions").onkeydown=e=>{const k=Object.keys(VERSIONS),i=k.indexOf(cur),d={ArrowRight:1,ArrowDown:1,ArrowLeft:-1,ArrowUp:-1}[e.key];if(!d)return;e.preventDefault();cur=k[(i+d+k.length)%k.length];cards();bar();$(`.version[data-v="${cur}"]`).focus()};
+
+function bar(){const d=VERSIONS[cur],p=$("#playBtn");$("#barTitle").textContent="Minecraft "+cur;$("#barSub").textContent=`${d.sub} · ${count(cur)} mods · ${ramGB()} GB memory`;
+  const soon=T&&!REAL[cur],login=needLogin()&&!soon&&run!=="starting"&&run!=="running";p.disabled=soon||run==="starting"||run==="running";
+  p.textContent=soon?"Coming soon":login?"Sign in to play":{idle:"Play",done:"Play",starting:"Starting…",running:"Running",error:"Try again"}[run]}
+
+/* start log */
+function lines(v,fail){const d=VERSIONS[v],L=[],a=(step,cls,t)=>L.push([step,cls,t]),gb=fail?1:ramGB();
+  a("Checking files","l","Starting Minecraft "+v);a(0,"l","Checking game files");a(0,"g","4127 files OK, nothing to download");
+  a("Preparing Java","l","Using "+d.java);a(0,"l","Memory: "+gb+" GB");
+  a("Loading mods","l","Enabled mods: "+count(v));a(0,"",`[main/INFO]: Loading Minecraft ${v} with ${d.loader}`);
+  [...d.mods,...added[v]].filter(m=>!(off[v]&&off[v].has(mid(m)))).forEach(m=>a(0,"","\t- "+m[0].toLowerCase().replace(/[^a-z0-9]+/g,"-")+(m[3]?" "+m[3]:"")));
+  a(0,"w","[main/WARN]: Error loading class: net/irisshaders/iris/Iris (not installed, this is fine)");
+  a("Starting the game","",`[Render thread/INFO]: ${v==="26.3"?"PulseClient loaded (adaptive mode: on)":"Cleanroom loaded"}`);
+  a(0,"","[Render thread/INFO]: Setting user: Player");a(0,"","[Render thread/INFO]: Reloading ResourceManager: vanilla");
+  ["particles","celestials","paintings","shield_patterns","banner_patterns","blocks","items"].forEach(t=>a(0,"",`[Render thread/INFO]: Created: ${t}.png-atlas`));
+  if(fail){a(0,"e",'[Render thread/ERROR]: Exception in thread "Render thread" java.lang.OutOfMemoryError: Java heap space');a(0,"e","\tat com.mojang.blaze3d.platform.NativeImage.<init>");a("Start failed","e","Minecraft closed with exit code -1");}
+  else{a(0,"","[Render thread/INFO]: Sound engine started");a("Minecraft is running","g","Minecraft is running")}return L}
+function addLine([st,c,t]){const r=document.createElement("div");if(st)$("#lStep").textContent=st;
+  r.innerHTML=`<span class="t">${new Date().toTimeString().slice(0,8)}</span>  <span class="${c}"></span>`;r.lastChild.textContent=(c==="l"||c==="g"||(c==="e"&&!t.startsWith("[")&&!t.startsWith("\t"))?"[Launcher] ":"")+t;
+  r.dataset.w=c==="w"||c==="e"?1:"";r.hidden=$("#onlyWarn").checked&&!r.dataset.w;$("#log").append(r)}
+function stopRun(){clearInterval(timer);run="idle"}
+function finish(fail){const f=$(".pulse .fill");run=fail?"error":"running";$("#v-launch").classList.toggle("failed",!!fail);$("#reason").hidden=!fail;
+  $("#lTitle").textContent=fail?`Minecraft ${cur} did not start`:`Minecraft ${cur} is running`;$("#lStep").textContent=fail?"Read the log below or copy it for help.":"The launcher would close now to free memory.";
+  $("#stop").textContent="Back";f.style.strokeDashoffset=fail?100-100*f.dataset.p:0;show("play")}
+/* prefill: 0..1 = show that much at once (for #starting / #error), else animate */
+function launch(prefill,fail){if(T&&!prefill)return realLaunch();clearInterval(timer);fail=fail||ramGB()<2;const L=lines(cur,fail),box=$("#log"),f=$(".pulse .fill");
+  box.textContent="";run="starting";$("#v-launch").classList.remove("failed");$("#reason").hidden=true;$("#stop").textContent="Stop";
+  $("#lTitle").textContent="Starting Minecraft "+cur;show("play");let i=0;
+  const step=()=>{addLine(L[i++]);const p=i/L.length;f.dataset.p=p;f.style.strokeDashoffset=100-100*p;box.scrollTop=box.scrollHeight};
+  if(prefill){const n=Math.round(L.length*prefill);while(i<n)step();if(i>=L.length)finish(fail);else bar();return}
+  timer=setInterval(()=>{if(i>=L.length){clearInterval(timer);return finish(fail)}const stick=box.scrollHeight-box.scrollTop-box.clientHeight<40;addLine(L[i++]);const p=i/L.length;f.dataset.p=p;f.style.strokeDashoffset=100-100*p;if(stick)box.scrollTop=box.scrollHeight},110)}
+$("#playBtn").onclick=()=>needLogin()?signIn():launch();
+$("#stop").onclick=()=>{if(T&&(run==="starting"||run==="running")){inv("stop_game");return}stopRun();show("play")};
+$("#toSettings").onclick=()=>{stopRun();show("settings");$("#ram").focus()};
+$("#onlyWarn").onchange=e=>$$("#log div").forEach(d=>d.hidden=e.target.checked&&!d.dataset.w);
+$("#copyLog").onclick=async()=>{const t=$$("#log div").map(d=>d.textContent).join("\n");try{await navigator.clipboard.writeText(t);toast("Log copied")}catch{toast("Copying is blocked in this browser")}};
+let tt;function toast(m){const t=$("#toast");t.textContent=m;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,Math.max(1800,m.length*60))}
+
+/* mods: own placeholder icons, a 5x5 mirrored pixel pattern + hue from the name (cached) */
+const ICONS={};
+function tile(n){if(n==="PulseClient")return '<div class="tile" aria-hidden="true"><svg viewBox="0 0 512 512"><use href="#logo"/></svg></div>';
+  if(!ICONS[n]){let h=7;for(const c of n)h=Math.imul(h^c.charCodeAt(0),16777619)>>>0;let bits=Math.imul(h,2654435761)>>>0,r="",on=0;
+    for(let y=0;y<5;y++)for(let x=0;x<3;x++){if(bits>>>(y*3+x)&1||(y===2&&x===2&&on<5)){on++;r+=`<rect x="${x}" y="${y}" width="1" height="1"/>`;if(x<2)r+=`<rect x="${4-x}" y="${y}" width="1" height="1"/>`}}
+    ICONS[n]=`<div class="tile idn" data-h="${h%360}" aria-hidden="true"><svg viewBox="0 0 5 5" fill="currentColor">${r}</svg></div>`}
+  return ICONS[n]}
+function icon(el,m){const t=el.querySelector(".idn");if(t)t.style.setProperty("--h",t.dataset.h); // set here: the page's security rules block style="" in the launcher
+  if(!m[7]||!T)return;const i=new Image();i.alt="";i.decoding="async";i.onload=()=>{const t=el.querySelector(".tile");t.className="tile";t.replaceChildren(i)};i.src=m[7]}
+function row(m,kind){const r=document.createElement("div");r.className="row";const id=mid(m),isOff=off[cur]&&off[cur].has(id),bad=m[6];
+  if(isOff)r.classList.add("off");if(bad)r.classList.add("incompatible");
+  r.innerHTML=`${tile(m[0])}<div class="txt"><b></b><small></small></div><span class="ver"></span>`;icon(r,m);
+  r.querySelector("b").textContent=m[0];r.querySelector(".ver").textContent=m[3]||"";
+  const sm=r.querySelector("small");if(bad){sm.className="bad";sm.textContent="Not compatible: "+bad.replace(/^Needs/,"needs")}else sm.textContent=m[1];
+  if(m[4]){const t=document.createElement("span");t.className="state";t.textContent="Needed";t.title="Other mods need this one";r.append(t);return r}
+  if(kind==="own"&&!id.startsWith("file:")){const d=document.createElement("button");d.className="btn";d.textContent="Remove";d.setAttribute("aria-label","Remove "+m[0]);d.onclick=()=>removeMod(m);r.append(d)}
+  const b=document.createElement("button");b.className="sw";b.setAttribute("role","switch");b.setAttribute("aria-checked",!isOff);b.setAttribute("aria-label",m[0]);
+  if(bad){b.disabled=true;b.title="Turned off because it does not fit this version"}
+  else b.onclick=()=>switchMod(id,isOff);
+  r.append(b);return r}
+function card(m){const c=document.createElement("div");c.className="card";const id=mid(m),has=added[cur].some(x=>mid(x)===id),busy=inst[cur+id],pack=VERSIONS[cur].mods.some(x=>x[5]&&x[5]===id);
+  c.innerHTML=`${tile(m[0])}<div class="txt"><b></b><small></small></div>`;icon(c,m);c.querySelector("b").textContent=m[0];c.querySelector("small").textContent=m[1];
+  const b=document.createElement("button");b.className="btn"+(has||busy||pack?"":" main");b.textContent=pack?"Included":has?"Installed":busy?"Installing…":"Install";b.disabled=!!(has||busy||pack);
+  b.setAttribute("aria-label",b.textContent.replace("…","")+" "+m[0]);b.onclick=()=>installMod(m);
+  c.append(b);return c}
+/* the real work happens in Rust (src-tauri/src/game/mods.rs); without it (browser preview) it is only played */
+function keepScroll(){const y=$("#modList").scrollTop;if(view==="mods")mods();cards();bar();$("#modList").scrollTop=y}
+async function loadMods(v){const s=await inv("mods_state",{version:v}),need=new Set(s.own.flatMap(m=>m.needs));
+  off[v]=new Set([...s.off,...s.local.filter(l=>!l.on).map(l=>"file:"+l.file)]);
+  added[v]=[...s.own.map(m=>[m.title,m.desc,"Added by you",m.version.split("+")[0],need.has(m.id)?1:0,m.id,"",m.icon]),...s.local.map(l=>[l.file.replace(/\.jar$/,""),"From your mods folder","Added by you","",0,"file:"+l.file])]}
+async function change(v,f){try{await f()}catch(e){toast(e==="offline"?"No internet. Try again later.":String(e))}if(T)await loadMods(v).catch(()=>{});keepScroll()}
+function switchMod(id,on){const v=cur;return change(v,async()=>{if(!T){(off[v]??=new Set());on?off[v].delete(id):off[v].add(id);return}
+  if(!await inv("mod_switch",{version:v,id,on}))toast("Minecraft is running. This works from the next start on.")})}
+function removeMod(m){const v=cur,id=mid(m);return change(v,async()=>{if(T)await inv("mod_remove",{version:v,id});else{added[v]=added[v].filter(x=>x!==m);off[v]?.delete(id)}toast(m[0]+" removed")})}
+function installMod(m){const v=cur,id=mid(m);inst[v+id]=1;keepScroll();return change(v,async()=>{try{
+  let more=[];if(T)more=await inv("mod_install",{version:v,id});else{await new Promise(r=>setTimeout(r,1200));added[v].push([m[0],m[1],"Added by you",""])}
+  toast(m[0]+" installed"+(more.length?", together with "+more.join(", "):""))}finally{delete inst[v+id]}})}
+/* search: waits until you stop typing, and only the newest answer counts */
+let found=null,asked="",wait=0;
+function search(now){const key=cur+"|"+$("#search").value.trim();if(asked===key&&!now)return;asked=key;found=null;clearTimeout(wait);
+  wait=setTimeout(async()=>{let r;try{r=(await inv("mod_search",{version:cur,query:$("#search").value.trim()})).map(h=>[h.title,h.desc,"","",0,h.id,"",h.icon]);offline=false}
+    catch(e){r=[];if(e==="offline")offline=true;else toast(String(e))}
+    if(asked!==key)return;found=r;if(view==="mods"&&tab==="browse")mods()},now?0:350)}
+function mods(){const seg=$("#modVersion");seg.textContent="";Object.keys(VERSIONS).forEach(v=>{const b=document.createElement("button");b.textContent=v;b.setAttribute("aria-pressed",v===cur);b.onclick=()=>{cur=v;mods();bar();persist()};seg.append(b)});
+  const br=tab==="browse",S=$("#search");$$("#modTab button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.tab===tab));$("#source").hidden=!br;
+  const q=S.value.trim().toLowerCase(),hit=m=>(m[0]+" "+m[1]).toLowerCase().includes(q),L=$("#modList");L.textContent="";
+  S.placeholder=br?"Search Modrinth for "+cur+" mods":"Search installed mods";S.disabled=br&&offline&&!T;if(br&&T)search();
+  const head=(t,n)=>{const h=document.createElement("h2");h.textContent=t+" ";if(n!=null){const c=document.createElement("span");c.textContent=n;h.append(c)}L.append(h)};
+  if(br){if(offline){L.innerHTML='<div class="notice" role="status"><div class="txt"><b>You are offline</b><span>Modrinth can not be searched right now. Your installed mods still work.</span></div><button class="btn" id="retry">Try again</button></div>';
+      $("#retry").onclick=()=>{if(!T)return toast("Still offline");offline=false;search(true);mods()};return}
+    if(T&&!found){L.innerHTML='<div class="notice" role="status"><div class="txt"><b>Searching…</b></div></div>';return}
+    const res=T?(q?found:found.filter(m=>!VERSIONS[cur].mods.some(x=>x[5]===m[5]))):VERSIONS[cur].browse.filter(hit);if(res.length){head(q?"Results":"Popular for "+cur);const g=document.createElement("div");g.className="cards";g.append(...res.map(card));L.append(g)}}
+  else{const own=added[cur].filter(hit);if(own.length){head("Added by you",own.length);L.append(...own.map(m=>row(m,"own")))}
+    const ms=VERSIONS[cur].mods.filter(hit);[...new Set(ms.map(m=>m[2]))].forEach(g=>{const a=ms.filter(m=>m[2]===g);head(g,a.length);L.append(...a.map(m=>row(m,"pack")))})}
+  if(!L.children.length){const p=document.createElement("div");p.className="notice";p.innerHTML='<div class="txt"><b></b><span>Check the spelling or try a shorter word.</span></div>';p.querySelector("b").textContent=`No mods found for "${S.value.trim()}"`;L.append(p)}}
+$$("#modTab button").forEach(b=>b.onclick=()=>{tab=b.dataset.tab;$("#search").value="";show("mods")});$("#search").oninput=mods;
+$$("nav button").forEach(b=>b.onclick=()=>{if(b.dataset.view==="mods")tab="installed";show(b.dataset.view)});
+
+/* settings */
+function ram(){const v=ramGB();$("#ramOut").textContent=v+" GB";$("#ramHint").textContent=v<2?"Too little for most worlds. 2 GB is better.":v<=3?"Good for a PC with 8 GB. More does not mean more FPS.":"A lot for a PC with 8 GB. The game could stutter.";bar()}
+$("#ram").oninput=ram;$("#ram").onchange=persist;
+function theme(t){document.documentElement.dataset.theme=t;$$("#theme button").forEach(x=>x.setAttribute("aria-pressed",x.dataset.v===t))}
+$$("#theme button").forEach(b=>b.onclick=()=>{theme(b.dataset.v);show("settings");persist()});
+$$(".settings .sw").forEach(b=>b.onclick=()=>{b.setAttribute("aria-checked",b.getAttribute("aria-checked")!=="true");persist()});
+$("#javaBtn").onclick=e=>{const o=$("#javaDetails").hidden;$("#javaDetails").hidden=!o;e.target.setAttribute("aria-expanded",o);e.target.textContent=o?"Hide":"Details"};
+$$("[data-open]").forEach(b=>b.onclick=()=>T?inv("open_folder",{kind:b.dataset.open}).catch(e=>toast("Could not open the folder: "+e)):toast("Opens the folder in the real launcher"));
+$("#aboutVer").textContent="Preview · comes with PulseClient "+PULSE;
+
+/* account: Microsoft sign-in (Rust: src-tauri/src/auth.rs). Nothing starts without it. */
+let acct=null,signing=false,outArmed=0;
+function needLogin(){return !!window.__TAURI__&&!acct}
+function showAcct(){const n=$("#accName"),b=$("#account");
+  n.textContent=signing?"Waiting for browser…":outArmed?"Sign out?":acct?acct.name:"Sign in";
+  b.title=signing?"Click to cancel the sign-in":acct?`Signed in as ${acct.name}. Click to sign out.`:"Sign in with your Microsoft account";bar()}
+async function signIn(){if(signing)return;signing=true;showAcct();
+  try{acct=await inv("sign_in");toast("Signed in as "+acct.name)}catch(e){if(e!=="cancelled")toast(String(e))}finally{signing=false;showAcct()}}
+$("#account").onclick=async()=>{if(!window.__TAURI__)return;
+  if(signing){inv("sign_in_cancel");return}
+  if(!acct)return signIn();
+  if(!outArmed){outArmed=setTimeout(()=>{outArmed=0;showAcct()},3000);showAcct();return} // second click within 3 s signs out
+  clearTimeout(outArmed);outArmed=0;await inv("sign_out");acct=null;toast("Signed out");showAcct()};
+
+/* Tauri bridge. In a normal browser (design preview) T is undefined and everything stays a preview. */
+const T=window.__TAURI__, inv=(c,a)=>T.core.invoke(c,a);
+const on=id=>$(id).getAttribute("aria-checked")==="true";
+let loaded=false;
+function persist(){if(!T||!loaded)return;inv("save_settings",{settings:{memory_gb:ramGB(),theme:document.documentElement.dataset.theme,close_on_start:on("#swClose"),show_log:on("#swLog"),version:cur}}).catch(e=>toast("Could not save settings: "+e))}
+if(T){added={};off={};for(const v in VERSIONS){added[v]=[];loadMods(v).catch(()=>{}).then(()=>{cards();bar();if(view==="mods")mods()})}
+  inv("account").then(a=>{acct=a;showAcct()});
+  const w=T.window.getCurrentWindow();$("#winMin").onclick=()=>w.minimize();$("#winMax").onclick=()=>w.toggleMaximize();$("#winClose").onclick=()=>w.close();
+  inv("get_paths").then(p=>{$("#pathGame").textContent=p.game;$("#pathLogs").textContent=p.logs;$("#pathJava").textContent=p.java});
+  inv("load_settings").then(s=>{$("#ram").value=s.memory_gb;theme(s.theme);$("#swClose").setAttribute("aria-checked",s.close_on_start);$("#swLog").setAttribute("aria-checked",s.show_log);
+    if(VERSIONS[s.version])cur=s.version;ram();cards();bar();loaded=true})}
+
+/* real start (Tauri): events from Rust, see src-tauri/src/game/mod.rs */
+const REAL={"26.3":true,"1.12.2":true};
+const KIND={info:"l",ok:"g",warn:"w",error:"e",game:""};
+function addReal(ev){const box=$("#log"),stick=box.scrollHeight-box.scrollTop-box.clientHeight<40,r=document.createElement("div"),c=KIND[ev.kind]??"";
+  r.innerHTML=`<span class="t">${new Date().toTimeString().slice(0,8)}</span>  <span class="${c}"></span>`;r.lastChild.textContent=ev.text;
+  r.dataset.w=c==="w"||c==="e"?1:"";r.hidden=$("#onlyWarn").checked&&!r.dataset.w;box.append(r);
+  if(box.childElementCount>3000)for(let i=0;i<500;i++)box.firstElementChild.remove(); // keep the page light
+  if(stick)box.scrollTop=box.scrollHeight}
+function onEv(ev){const f=$(".pulse .fill");
+  if(run!=="starting"&&ev.step&&!ev.state){run="starting";$("#v-launch").classList.remove("failed");$("#reason").hidden=true;$("#stop").textContent="Stop";$("#lTitle").textContent="Starting Minecraft "+cur;show("play")}
+  if(ev.step)$("#lStep").textContent=ev.step;
+  if(ev.progress!=null){f.dataset.p=ev.progress;f.style.strokeDashoffset=100-100*ev.progress}
+  if(ev.text)addReal(ev);
+  if(ev.state==="running"){run="running";$("#lTitle").textContent=`Minecraft ${cur} is running`;bar()}
+  if(ev.state==="exited"){run="done";$("#lTitle").textContent=`Minecraft ${cur} closed`;$("#lStep").textContent="";$("#stop").textContent="Back";bar()}
+  if(ev.state==="failed"){run="error";$("#v-launch").classList.add("failed");const [t,x]=ev.reason||["Minecraft did not start.","Copy the log and send it to us."];
+    $("#reasonTitle").textContent=t;$("#reasonText").textContent=x;$("#toSettings").hidden=!/memory/i.test(t);$("#reason").hidden=false;
+    $("#lTitle").textContent=`Minecraft ${cur} did not start`;$("#lStep").textContent="Read the log below or copy it for help.";$("#stop").textContent="Back";bar()}}
+async function realLaunch(){if(!REAL[cur])return;clearInterval(timer);const f=$(".pulse .fill");$("#log").textContent="";run="starting";
+  $("#v-launch").classList.remove("failed");$("#reason").hidden=true;$("#stop").textContent="Stop";$("#lTitle").textContent="Starting Minecraft "+cur;$("#lStep").textContent="Checking files";
+  f.dataset.p=0;f.style.strokeDashoffset=100;show("play");
+  try{await inv("launch",{version:cur})}catch(e){onEv({kind:"error",text:"[Launcher] "+e,state:"failed",reason:["Minecraft did not start.",String(e)]})}}
+/* a reopened window (after a crash) shows the log of the run again */
+if(T)T.event.listen("launch",e=>onEv(e.payload)).then(()=>inv("history")).then(h=>{if(h.length){h.forEach(onEv);return false}return inv("autostart")}).then(a=>{if(a)setTimeout(realLaunch,300)});
+
+head();ram();cards();route();addEventListener("hashchange",route);
+</script>
+</body>
+</html>
