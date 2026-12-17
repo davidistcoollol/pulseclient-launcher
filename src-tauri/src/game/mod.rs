@@ -1,11 +1,13 @@
-//! Installs and starts Minecraft: Mojang version files, Java from Mojang, the mod loader (Fabric or Cleanroom) and the PulseClient pack.
+//! Installs and starts a profile: Mojang version files, Java from Mojang, the mod loader (Fabric, Quilt, Cleanroom or none)
+//! and, for pack profiles, the PulseClient pack.
 //! Everything the page sees arrives as "launch" events (one line of log, a step, progress or a state).
 
 pub mod download;
 pub mod mods;
-mod pack;
+pub mod pack;
 
 use pack::Loader;
+use crate::profiles::{self, Profile};
 use crate::settings::{self, Settings};
 use download::{json_cached, Job};
 use serde::Serialize;
@@ -252,7 +254,8 @@ fn reason_from(lines: &[String], code: Option<i32>) -> (String, String) {
 }
 
 #[tauri::command]
-pub async fn launch(app: AppHandle, version: String) -> Result<(), String> {
+pub async fn launch(app: AppHandle, profile: String) -> Result<(), String> {
+    let profile = profiles::get(&profile)?;
     let state = app.state::<GameState>();
     if state.busy.swap(true, Ordering::SeqCst) {
         return Err("Minecraft is already starting or running.".into());
@@ -262,13 +265,13 @@ pub async fn launch(app: AppHandle, version: String) -> Result<(), String> {
     let dir = settings::data_dir();
     let logs = dir.join("logs");
     let _ = std::fs::create_dir_all(&logs);
-    let file = std::fs::File::create(logs.join(format!("launch-{version}.log"))).ok();
+    let file = std::fs::File::create(logs.join(format!("launch-{}.log", profile.id))).ok();
     let out = Out { app: app.clone(), file: Arc::new(Mutex::new(file)) };
     let cfg = settings::load();
     let out2 = out.clone();
     tauri::async_runtime::spawn(async move {
         let st = app.state::<GameState>();
-        if let Err(e) = prepare_and_start(&app, &out2, &cfg, &version).await {
+        if let Err(e) = prepare_and_start(&app, &out2, &cfg, &profile).await {
             if e == "cancelled" {
                 out2.line("info", "[Launcher] Stopped");
                 out2.state("exited", None);
@@ -310,20 +313,56 @@ fn hide_console(cmd: &mut Command) {
     }
 }
 
-async fn prepare_and_start(app: &AppHandle, out: &Out, cfg: &Settings, version: &str) -> Result<(), String> {
+/// Log4j before 2.17 (Minecraft 1.14 to 1.18.1) runs code from chat messages ("Log4Shell"). The official launcher
+/// fixes it with a log config; this one does the same, and keeps the plain log lines the page shows.
+const SAFE_LOG4J: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
+<Configuration status="WARN">
+  <Appenders>
+    <Console name="SysOut" target="SYSTEM_OUT"><PatternLayout pattern="[%d{HH:mm:ss}] [%t/%level]: %msg{nolookups}%n"/></Console>
+    <RollingRandomAccessFile name="File" fileName="logs/latest.log" filePattern="logs/%d{yyyy-MM-dd}-%i.log.gz">
+      <PatternLayout pattern="[%d{HH:mm:ss}] [%t/%level]: %msg{nolookups}%n"/>
+      <Policies><TimeBasedTriggeringPolicy/><OnStartupTriggeringPolicy/></Policies>
+    </RollingRandomAccessFile>
+  </Appenders>
+  <Loggers><Root level="info"><AppenderRef ref="SysOut"/><AppenderRef ref="File"/></Root></Loggers>
+</Configuration>
+"#;
+
+/// True for a log4j-core older than 2.17 among the libraries.
+fn old_log4j(names: &[String]) -> bool {
+    names.iter().filter_map(|n| n.strip_prefix("org.apache.logging.log4j:log4j-core:")).any(|v| {
+        let n: Vec<u32> = v.split(|c: char| !c.is_ascii_digit()).filter_map(|x| x.parse().ok()).collect();
+        n.first().copied().unwrap_or(0) == 2 && n.get(1).copied().unwrap_or(0) < 17
+    })
+}
+
+/// How the game is started: without a loader, with a loader profile from a meta server (Fabric, Quilt),
+/// or with a fixed library list from the exe (Cleanroom).
+enum Start {
+    Vanilla,
+    Meta { profile: Value, fabric: bool },
+    Bundled(Value),
+}
+
+async fn prepare_and_start(app: &AppHandle, out: &Out, cfg: &Settings, profile: &Profile) -> Result<(), String> {
     let st = app.state::<GameState>();
     let cancel = &st.cancel;
-    let pack = pack::get(version).ok_or("This version is not ready yet.")?;
+    let version = profile.mc.as_str();
+    let pack = match &profile.pack {
+        Some(p) => Some(pack::get(p).ok_or("This PulseClient pack is not in this launcher version.")?),
+        None => None,
+    };
     let dir = settings::data_dir();
     let (libdir, assetdir, verdir) = (dir.join("libraries"), dir.join("assets"), dir.join("versions").join(version));
-    let inst = dir.join("instances").join(version);
+    let inst = profile.dir();
     let client = download::client();
 
     // 0. account: a Microsoft account that owns Minecraft; nothing starts without one
     let who = account(out, &client).await?;
 
     // 1. version files
-    out.step("Checking files", format!("[Launcher] Starting Minecraft {version}"), 0.01);
+    let loader_name = match profile.loader.as_str() { "fabric" => "Fabric", "quilt" => "Quilt", "cleanroom" => "Cleanroom", _ => "no mod loader" };
+    out.step("Checking files", format!("[Launcher] Starting {} (Minecraft {version}, {loader_name})", profile.name), 0.01);
     let (manifest, online) = json_cached(&client, MANIFEST, &dir.join("versions").join("version_manifest_v2.json")).await?;
     if !online {
         out.line("warn", "[Launcher] No internet. Using the files already on this PC.");
@@ -331,17 +370,35 @@ async fn prepare_and_start(app: &AppHandle, out: &Out, cfg: &Settings, version: 
     let entry = manifest["versions"].as_array().into_iter().flatten().find(|v| v["id"] == version)
         .ok_or(format!("Minecraft {version} was not found."))?;
     let (vj, _) = json_cached(&client, entry["url"].as_str().unwrap_or_default(), &verdir.join(format!("{version}.json"))).await?;
-    let (loader, bundled): (Value, bool) = match pack.loader {
-        Loader::Fabric(v) => {
-            let url = format!("https://meta.fabricmc.net/v2/versions/loader/{version}/{v}/profile/json");
-            (json_cached(&client, &url, &verdir.join(format!("fabric-{v}.json"))).await?.0, false)
+    let fabric_meta = |v: &str| (format!("https://meta.fabricmc.net/v2/versions/loader/{version}/{v}/profile/json"), verdir.join(format!("fabric-{v}.json")));
+    let start = match (pack.map(|p| &p.loader), profile.loader.as_str()) {
+        (Some(Loader::Fabric(v)), _) => {
+            let (url, cache) = fabric_meta(v);
+            Start::Meta { profile: json_cached(&client, &url, &cache).await?.0, fabric: true }
         }
-        Loader::Bundled(json) => (serde_json::from_str(json).map_err(|e| e.to_string())?, true),
+        (Some(Loader::Bundled(json)), _) => Start::Bundled(serde_json::from_str(json).map_err(|e| e.to_string())?),
+        (None, "fabric") => {
+            let (url, cache) = fabric_meta(&profile.loader_version);
+            Start::Meta { profile: json_cached(&client, &url, &cache).await?.0, fabric: true }
+        }
+        (None, "quilt") => {
+            let v = &profile.loader_version;
+            let url = format!("https://meta.quiltmc.org/v3/versions/loader/{version}/{v}/profile/json");
+            Start::Meta { profile: json_cached(&client, &url, &verdir.join(format!("quilt-{v}.json"))).await?.0, fabric: false }
+        }
+        (None, "vanilla") => Start::Vanilla,
+        _ => return Err("This profile has an unknown mod loader.".into()),
+    };
+    let (loader, bundled, is_fabric) = match &start {
+        Start::Vanilla => (Value::Null, false, false),
+        Start::Meta { profile, fabric } => (profile.clone(), false, *fabric),
+        Start::Bundled(v) => (v.clone(), true, false),
     };
 
     // 2. Java from Mojang (the version the game asks for; Cleanroom runs 1.12.2 on a newer one)
-    let component = loader["java"].as_str().or(vj["javaVersion"]["component"].as_str()).unwrap_or("java-runtime-delta").to_string();
-    let major = loader["javaMajor"].as_u64().or(vj["javaVersion"]["majorVersion"].as_u64()).unwrap_or(21);
+    // versions without this entry are older than 1.14 and run on Java 8
+    let component = loader["java"].as_str().or(vj["javaVersion"]["component"].as_str()).unwrap_or("jre-legacy").to_string();
+    let major = loader["javaMajor"].as_u64().or(vj["javaVersion"]["majorVersion"].as_u64()).unwrap_or(8);
     let javadir = dir.join("java").join(&component);
     out.step("Preparing Java", format!("[Launcher] Checking Java {major}"), 0.04);
     let (all, _) = json_cached(&client, JAVA_ALL, &dir.join("java").join("all.json")).await?;
@@ -371,6 +428,7 @@ async fn prepare_and_start(app: &AppHandle, out: &Out, cfg: &Settings, version: 
     let mut seen = HashSet::new();
     let natives = verdir.join("natives");
     let mut native_jars: Vec<PathBuf> = vec![];
+    let mut names: Vec<String> = vec![];
     for (lib, native) in loader["libraries"].as_array().into_iter().flatten().map(|l| (l, false))
         .chain(loader["natives"].as_array().into_iter().flatten().map(|l| (l, true)))
         .filter(|_| bundled)
@@ -378,6 +436,7 @@ async fn prepare_and_start(app: &AppHandle, out: &Out, cfg: &Settings, version: 
         let Some(path) = lib["path"].as_str() else { continue };
         let dest = libdir.join(path);
         jobs.push(Job { url: lib["url"].as_str().unwrap_or_default().into(), dest: dest.clone(), sha1: lib["sha1"].as_str().map(String::from), size: lib["size"].as_u64() });
+        names.extend(lib["name"].as_str().map(String::from));
         if native { native_jars.push(dest) } else if seen.insert(path.to_string()) { cp.push(dest) }
     }
     let fabric = if bundled { &Value::Null } else { &loader };
@@ -391,7 +450,7 @@ async fn prepare_and_start(app: &AppHandle, out: &Out, cfg: &Settings, version: 
     }
     // Fabric intermediary mappings, as Prism adds them (the meta profile for 26.x leaves them out)
     let inter = format!("net.fabricmc:intermediary:{version}");
-    if !bundled && seen.insert(lib_key(&inter)) {
+    if is_fabric && seen.insert(lib_key(&inter)) {
         let path = maven_path(&inter).unwrap();
         let dest = libdir.join(&path);
         jobs.push(Job { url: format!("https://maven.fabricmc.net/{path}"), dest: dest.clone(), sha1: None, size: None });
@@ -399,10 +458,20 @@ async fn prepare_and_start(app: &AppHandle, out: &Out, cfg: &Settings, version: 
     }
     for lib in vj["libraries"].as_array().into_iter().flatten().filter(|_| !bundled) {
         if !allowed(lib.get("rules")) { continue; }
+        // up to 1.18 the .dll files come as a second download of the same library
+        if let Some(classifier) = lib["natives"]["windows"].as_str() {
+            let n = &lib["downloads"]["classifiers"][classifier.replace("${arch}", "64")];
+            if let Some(path) = n["path"].as_str() {
+                let dest = libdir.join(path);
+                jobs.push(Job { url: n["url"].as_str().unwrap_or_default().into(), dest: dest.clone(), sha1: n["sha1"].as_str().map(String::from), size: n["size"].as_u64() });
+                native_jars.push(dest);
+            }
+        }
         let a = &lib["downloads"]["artifact"];
         let Some(path) = a["path"].as_str() else { continue };
         let dest = libdir.join(path);
         jobs.push(Job { url: a["url"].as_str().unwrap_or_default().into(), dest: dest.clone(), sha1: a["sha1"].as_str().map(String::from), size: a["size"].as_u64() });
+        names.extend(lib["name"].as_str().map(String::from));
         if seen.insert(lib_key(lib["name"].as_str().unwrap_or(path))) { cp.push(dest); }
     }
     let client_jar = verdir.join(format!("{version}.jar"));
@@ -430,11 +499,23 @@ async fn prepare_and_start(app: &AppHandle, out: &Out, cfg: &Settings, version: 
     if n > 0 { out.line("ok", format!("[Launcher] Downloaded {n} of {total_assets} sounds and textures")); }
     else { out.line("ok", format!("[Launcher] {} files OK, nothing to download", total_assets + seen.len() + 1)); }
 
-    // 5. mods from the PulseClient pack
+    // 5. mods: the PulseClient pack, or only what the player added
+    std::fs::create_dir_all(&inst).map_err(|e| format!("{}: {e}", inst.display()))?;
     out.step("Loading mods", "[Launcher] Checking mods", 0.75);
-    let enabled = pack::install(&client, pack, &inst, cancel, |d, t| out.progress(0.75 + 0.15 * d as f32 / t as f32)).await?;
+    let enabled = match pack {
+        Some(pack) => pack::install(&client, pack, &inst, cancel, |d, t| out.progress(0.75 + 0.15 * d as f32 / t as f32)).await?,
+        None => {
+            mods::apply(&inst);
+            let jars = std::fs::read_dir(inst.join("mods")).into_iter().flatten().flatten();
+            jars.filter(|e| e.file_name().to_string_lossy().ends_with(".jar")).count()
+        }
+    };
     out.line("info", format!("[Launcher] Memory: {} GB", cfg.memory_gb));
-    out.line("info", format!("[Launcher] Enabled mods: {enabled}"));
+    if matches!(start, Start::Vanilla) {
+        out.line("info", "[Launcher] No mod loader (vanilla)");
+    } else {
+        out.line("info", format!("[Launcher] Enabled mods: {enabled}"));
+    }
     if cancel.load(Ordering::SeqCst) { return Err("cancelled".into()); }
 
     // 6. command line
@@ -472,6 +553,13 @@ async fn prepare_and_start(app: &AppHandle, out: &Out, cfg: &Settings, version: 
     ];
     if major >= 25 {
         jvm.push("-XX:+UseCompactObjectHeaders".into());
+    }
+    if old_log4j(&names) {
+        let conf = dir.join("log_configs").join("pulseclient-log4j2.xml");
+        download::write_atomic(&conf, SAFE_LOG4J.as_bytes())?;
+        jvm.push(format!("-Dlog4j.configurationFile={}", conf.display()));
+        jvm.push("-Dlog4j2.formatMsgNoLookups=true".into());
+        out.line("info", "[Launcher] Old Log4j: using the safe log settings (Log4Shell fix)");
     }
     let mut game: Vec<String>;
     if let Some(old) = vj["minecraftArguments"].as_str() {

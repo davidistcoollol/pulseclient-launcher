@@ -1,5 +1,6 @@
 mod auth;
 mod game;
+mod profiles;
 mod settings;
 
 use settings::Settings;
@@ -111,7 +112,13 @@ pub fn run() {
             game::mods::mod_switch,
             game::mods::mod_search,
             game::mods::mod_install,
-            game::mods::mod_remove
+            game::mods::mod_remove,
+            profiles::profiles_list,
+            profiles::profile_options,
+            profiles::profile_create,
+            profiles::profile_rename,
+            profiles::profile_delete,
+            profiles::profile_folder
         ])
         .build(tauri::generate_context!())
         .expect("error while running PulseClient")

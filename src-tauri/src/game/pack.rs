@@ -45,13 +45,6 @@ impl Pack {
     pub fn file_of(&self, id: &str) -> Option<String> {
         self.mods().into_iter().find(|m| m.0.as_deref() == Some(id)).map(|m| m.1)
     }
-    /// What Modrinth calls the mods that fit this pack. Cleanroom runs Forge mods.
-    pub fn mod_loader(&self) -> &'static str {
-        match self.loader {
-            Loader::Fabric(_) => "fabric",
-            Loader::Bundled(_) => "forge",
-        }
-    }
 }
 
 fn pack_list(inst: &Path) -> Vec<String> {

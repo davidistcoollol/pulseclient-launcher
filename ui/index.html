@@ -54,14 +54,45 @@ main{min-height:0;display:flex;flex-direction:column}
 .view{flex:1;min-height:0;display:flex;flex-direction:column}
 
 /* play: version cards */
-.versions{flex:1;min-height:0;overflow:auto;padding:24px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;align-content:safe center;width:100%;max-width:1168px;margin:0 auto}
+.versions{flex:1;min-height:0;overflow:auto;padding:24px;display:grid;grid-template-columns:repeat(var(--cols,3),minmax(0,352px));justify-content:center;gap:24px;align-content:safe center;width:100%;max-width:1168px;margin:0 auto}
+.slot{position:relative;min-width:0}
+.slot .version{width:100%;height:100%}
 .version{position:relative;border-radius:8px;overflow:hidden;background:var(--panel);display:flex;flex-direction:column;text-align:left;box-shadow:inset 0 0 0 1px var(--line)}
 .version canvas{width:100%;height:auto;aspect-ratio:16/9;image-rendering:pixelated;display:block}
 .version .check{position:absolute;top:16px;right:16px;width:32px;height:32px;border-radius:50%;background:var(--accent);color:var(--on-accent);display:grid;place-items:center}
 .version:not([aria-checked=true]) .check{display:none}
-.version .meta{display:flex;align-items:baseline;gap:16px;padding:16px 24px}
-.version b{font:600 var(--fs-xxl)/1 var(--display);font-variant-numeric:tabular-nums}
-.version .meta span{color:var(--muted)}
+.version .meta{display:flex;flex-direction:column;gap:4px;padding:16px 64px 16px 24px;min-width:0}
+.version b{font:600 var(--fs-xl)/1.2 var(--display);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.version .meta span{color:var(--muted);font-size:var(--fs-s);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.slot .more{position:absolute;right:12px;bottom:18px;width:40px;height:40px;border-radius:8px;display:grid;place-items:center;color:var(--muted)}
+.slot .more:hover,.slot .more[aria-expanded=true]{background:var(--raised);color:var(--text)}
+.slot .more svg{width:20px;height:20px}
+/* "New profile" card: same size as the others */
+.version.new{background:none;box-shadow:inset 0 0 0 2px var(--line);align-items:center;justify-content:center;gap:12px;color:var(--muted);min-height:200px}
+.version.new:hover{color:var(--text)} .version.new:hover::after{box-shadow:inset 0 0 0 2px var(--muted)}
+.version.new svg{width:40px;height:40px}
+.version.new b{font:600 var(--fs-l)/1.2 var(--display)}
+/* menu under the ... button */
+.menu{position:fixed;z-index:20;min-width:184px;padding:4px;background:var(--panel);border-radius:8px;box-shadow:inset 0 0 0 1px var(--line),0 8px 24px rgba(0,0,0,.35);display:flex;flex-direction:column}
+.menu button{text-align:left;padding:8px 12px;border-radius:6px}
+.menu button:hover,.menu button:focus-visible{background:var(--raised);outline:none}
+.menu .danger{color:var(--err)}
+/* dialogs */
+dialog{border:0;padding:24px;border-radius:12px;background:var(--panel);color:var(--text);width:min(448px,calc(100vw - 32px));box-shadow:inset 0 0 0 1px var(--line),0 16px 48px rgba(0,0,0,.45)}
+dialog::backdrop{background:rgba(8,9,11,.6)}
+dialog h2{font:600 var(--fs-xl)/1.2 var(--display);margin:0 0 16px}
+dialog p{margin:0 0 16px;color:var(--muted)} dialog p b{color:var(--text);font-weight:600}
+.field{display:flex;flex-direction:column;gap:8px;margin-bottom:16px}
+.field>span{font-weight:600}
+.field small{color:var(--muted);font-size:var(--fs-s);min-height:1.45em}
+.field input,.field select,.pick{background:var(--ground);border:1px solid var(--line);border-radius:8px;padding:8px 12px;width:100%}
+.field input:focus-visible,.field select:focus-visible,.pick:focus-visible{outline:2px solid var(--accent);outline-offset:0;border-color:transparent}
+.field .seg{align-self:flex-start;flex-wrap:wrap}
+.err{color:var(--err)!important}
+.dlg-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:24px}
+.btn.danger{background:var(--err);color:var(--on-accent);font-weight:600}
+.pick{width:auto;min-width:208px;max-width:320px;background:var(--panel)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .version::after{content:"";position:absolute;inset:0;border-radius:8px;pointer-events:none}
 .version:hover::after{box-shadow:inset 0 0 0 2px var(--muted)}
 .version[aria-checked=true]::after{box-shadow:inset 0 0 0 3px var(--accent)}
@@ -185,7 +216,7 @@ input[type=checkbox]{accent-color:var(--accent);width:16px;height:16px}
 
   <main>
     <section class="view" id="v-play">
-      <div class="versions" role="radiogroup" aria-label="Minecraft version"></div>
+      <div class="versions" role="radiogroup" aria-label="Profiles"></div>
     </section>
 
     <section class="view" id="v-launch" hidden>
@@ -211,7 +242,7 @@ input[type=checkbox]{accent-color:var(--accent);width:16px;height:16px}
 
     <section class="view" id="v-mods" hidden>
       <div class="tools">
-        <div class="seg" id="modVersion" role="group" aria-label="Minecraft version"></div>
+        <label class="sr" for="modProfile">Profile</label><select class="pick" id="modProfile"></select>
         <div class="seg" id="modTab" role="group" aria-label="Show">
           <button data-tab="installed" aria-pressed="true">Installed</button><button data-tab="browse" aria-pressed="false">Add mods</button>
         </div>
@@ -228,8 +259,11 @@ input[type=checkbox]{accent-color:var(--accent);width:16px;height:16px}
       <div class="set wrap"><div class="txt"><b>Java</b><small>Picked and downloaded by itself for each version.</small></div>
         <button class="btn" id="javaBtn" aria-expanded="false" aria-controls="javaDetails">Details</button>
         <dl class="java-details" id="javaDetails" hidden>
-          <dt>Minecraft 26.3</dt><dd>Java 25 (Microsoft Build)</dd>
-          <dt>Minecraft 1.12.2</dt><dd>Java 25 (Microsoft Build)</dd>
+          <dt>26.x and 1.12.2 (Cleanroom)</dt><dd>Java 25</dd>
+          <dt>1.20.5 to 1.21</dt><dd>Java 21</dd>
+          <dt>1.18 to 1.20.4</dt><dd>Java 17</dd>
+          <dt>1.17</dt><dd>Java 16</dd>
+          <dt>1.14 to 1.16</dt><dd>Java 8</dd>
           <dt>Folder</dt><dd class="path" id="pathJava">%APPDATA%\PulseClient\java</dd>
         </dl></div>
 
@@ -258,6 +292,40 @@ input[type=checkbox]{accent-color:var(--accent);width:16px;height:16px}
   </footer>
 </div>
 <div class="toast" id="toast" role="status" hidden></div>
+<div class="menu" id="menu" role="menu" hidden>
+  <button role="menuitem" data-act="rename">Rename</button>
+  <button role="menuitem" data-act="folder">Open folder</button>
+  <button role="menuitem" data-act="delete" class="danger">Delete…</button>
+</div>
+<dialog id="dlgNew" aria-labelledby="npTitle">
+  <form method="dialog" id="npForm" novalidate>
+    <h2 id="npTitle">New profile</h2>
+    <label class="field"><span>Name</span><input id="npName" maxlength="40" autocomplete="off" spellcheck="false" placeholder="For example: Utility"></label>
+    <label class="field"><span>Minecraft version</span><select id="npVer"></select></label>
+    <div class="field"><span id="npLoaderL">Mod loader</span><div class="seg" id="npLoader" role="group" aria-labelledby="npLoaderL"></div><small id="npLoaderHint"></small></div>
+    <div class="field" id="npStartF"><span id="npStartL">Start with</span>
+      <div class="seg" id="npStart" role="group" aria-labelledby="npStartL"><button type="button" data-v="pack">PulseClient pack</button><button type="button" data-v="empty">Empty</button></div>
+      <small id="npStartHint"></small></div>
+    <p class="err" id="npErr" role="alert" hidden></p>
+    <div class="dlg-actions"><button class="btn" type="button" data-close>Cancel</button><button class="btn main" id="npCreate" type="submit">Create</button></div>
+  </form>
+</dialog>
+<dialog id="dlgRename" aria-labelledby="rnTitle">
+  <form method="dialog" id="rnForm" novalidate>
+    <h2 id="rnTitle">Rename profile</h2>
+    <label class="field"><span>Name</span><input id="rnName" maxlength="40" autocomplete="off" spellcheck="false"></label>
+    <p class="err" id="rnErr" role="alert" hidden></p>
+    <div class="dlg-actions"><button class="btn" type="button" data-close>Cancel</button><button class="btn main" type="submit">Save</button></div>
+  </form>
+</dialog>
+<dialog id="dlgDelete" aria-labelledby="dlTitle">
+  <form method="dialog" id="dlForm">
+    <h2 id="dlTitle">Delete profile?</h2>
+    <p><b id="dlName"></b> and its worlds, settings and mods are moved to the Recycle Bin. You can get them back from there.</p>
+    <p class="err" id="dlErr" role="alert" hidden></p>
+    <div class="dlg-actions"><button class="btn" type="button" data-close>Cancel</button><button class="btn danger" type="submit">Delete</button></div>
+  </form>
+</dialog>
 
 <svg class="defs" width="0" height="0" aria-hidden="true"><defs>
   <clipPath id="hex"><path d="M256 20 460 138V374L256 492 52 374V138Z"/></clipPath>
@@ -268,9 +336,9 @@ input[type=checkbox]{accent-color:var(--accent);width:16px;height:16px}
 <script>
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const PULSE="0.12.2"; // from pulseclient-mod/CHANGELOG.md
-/* 26.3 = pulseclient-mod/pack (modrinth.index.json + own jar): 25 mods.
+/* The PulseClient packs that come with the launcher. 26.3 = pulseclient-mod/pack (modrinth.index.json + own jar): 25 mods.
    1.12.2 = src-tauri/packs/1.12.2 (Cleanroom): 9 mods. [name, text, group, version, needed, Modrinth id]; tools/check_ui.py compares it with the packs */
-const VERSIONS={
+const PACKS={
  "26.3":{sub:"PulseClient "+PULSE,loader:"Fabric Loader 0.20.1",java:"Java 25",mods:[
   ["PulseClient","Low-FPS mode and lighter distant details","Core",PULSE,1,""],
   ["Fabric API","Needed by most mods","Core","0.169.0",1,"P7dR8mSH"],
@@ -310,61 +378,152 @@ const VERSIONS={
   ["Red Core","Needed by Alfheim","Libraries","0.7.1",1,"iRzbJEus"]],
   browse:[["JourneyMap","Map of your world"],["Just Enough Items","Look up recipes"],["Mouse Tweaks","Faster inventory sorting"],["Inventory Tweaks","Sorts your inventory"]]}
 };
-/* demo for the browser preview: one mod you added that does not fit 26.3 */
-let cur="26.3", view="play", tab="installed", run="idle", timer=null, offline=false, inst={},
-  added={"26.3":[["Continuity","Connected glass and bookshelves","Added by you","3.0.1",0,"","Needs Minecraft 26.2"]],"1.12.2":[]},
-  off={"26.3":new Set(["Continuity"])};
-const mid=m=>m[5]||m[0]; // what a mod is called in off and inst
-const count=v=>VERSIONS[v].mods.length+added[v].length-(off[v]?[...VERSIONS[v].mods,...added[v]].filter(m=>off[v].has(mid(m))).length:0);
-const ramGB=()=>+$("#ram").value;
+const LOADER={vanilla:"Vanilla",fabric:"Fabric",quilt:"Quilt",cleanroom:"Cleanroom"};
+const LOADER_HINT={vanilla:"The original game, without mods.",fabric:"Most performance and utility mods are made for Fabric.",quilt:"Runs Quilt mods and most Fabric mods.",cleanroom:"Runs Forge mods for 1.12.2 on modern Java."};
 
-/* thumbnails: own pixel scenes, drawn once. Real screenshots replace them later. */
-function scene(c,v){
-  const W=c.width=150,H=c.height=84,g=c.getContext("2d");let s=v==="26.3"?7:41;const r=()=>(s=(s*16807)%2147483647)/2147483647;
-  const P=v==="26.3"?{sky:["#13233f","#1d3a5c","#2d5b78","#4d8a94"],sun:"#e8f2ee",far:"#1f4a56",mid:"#17613f",near:"#0f4a33",top:"#2b8a56",dirt:"#3a2f2d",leaf:["#1f7a4c","#2a9560"],log:"#2d2220",star:1}
-   :{sky:["#f7a35c","#f9bd74","#fbd596","#fde8bd"],sun:"#fff6dc",far:"#b98b8a",mid:"#86a54a",near:"#5f8f36",top:"#8dbb4c",dirt:"#7a5236",leaf:["#4f8a2c","#6ba53a"],log:"#5c3d25"};
-  P.sky.forEach((k,i)=>{g.fillStyle=k;g.fillRect(0,i*15,W,H)});
-  if(P.star)for(let i=0;i<38;i++){g.fillStyle="rgba(255,255,255,"+(.3+r()*.6)+")";g.fillRect(r()*W|0,r()*34|0,1,1)}
-  g.fillStyle=P.sun;g.fillRect(P.star?112:24,P.star?9:17,11,11);
-  g.fillStyle=P.star?"rgba(255,255,255,.10)":"rgba(255,255,255,.55)";[[18,13,26],[62,20,34],[104,27,22]].forEach(([x,y,w])=>{g.fillRect(x,y,w,3);g.fillRect(x+5,y-3,w-12,3)});
+/* profiles: from Rust (profiles.json). In the browser preview: the two packs plus one profile you made. */
+let profiles=[{id:"26.3",name:"PulseClient 26.3",mc:"26.3",loader:"fabric",pack:"26.3"},{id:"1.12.2",name:"PulseClient 1.12.2",mc:"1.12.2",loader:"cleanroom",pack:"1.12.2"},
+  {id:"utility",name:"Utility",mc:"1.21.11",loader:"fabric",pack:null}];
+let cur="26.3", view="play", tab="installed", run="idle", timer=null, offline=false, inst={},
+  added={"26.3":[["Continuity","Connected glass and bookshelves","Added by you","3.0.1",0,"","Needs Minecraft 26.2"]],"1.12.2":[],utility:[["Xaero's Minimap","Map in the corner","Added by you","25.2.10",0,"1bokaNcj"]]},
+  off={"26.3":new Set(["Continuity"])};
+const P=id=>profiles.find(p=>p.id===id), cp=()=>P(cur);
+const mid=m=>m[5]||m[0]; // what a mod is called in off and inst
+const base=p=>p&&p.pack&&PACKS[p.pack]?PACKS[p.pack].mods:[];
+const hasMods=p=>!!p&&p.loader!=="vanilla";
+function count(id){const p=P(id);if(!hasMods(p))return 0;const all=[...base(p),...(added[id]||[])];return all.length-all.filter(m=>off[id]&&off[id].has(mid(m))).length}
+const modsText=id=>{const n=count(id);return n+(n===1?" mod":" mods")};
+function details(p){return [p.mc,LOADER[p.loader]||p.loader,...(hasMods(p)?[modsText(p.id)]:[])].join(" · ")}
+const ramGB=()=>+$("#ram").value;
+function hash(s){let h=7;for(const c of s)h=Math.imul(h^c.charCodeAt(0),16777619)>>>0;return h}
+
+/* thumbnails: own pixel scenes, drawn once per card. The two packs keep their look, other profiles get one of the rest. */
+const SCENES={
+ night:{sky:["#13233f","#1d3a5c","#2d5b78","#4d8a94"],sun:"#e8f2ee",far:"#1f4a56",mid:"#17613f",near:"#0f4a33",top:"#2b8a56",dirt:"#3a2f2d",leaf:["#1f7a4c","#2a9560"],log:"#2d2220",night:38},
+ sunset:{sky:["#f7a35c","#f9bd74","#fbd596","#fde8bd"],sun:"#fff6dc",far:"#b98b8a",mid:"#86a54a",near:"#5f8f36",top:"#8dbb4c",dirt:"#7a5236",leaf:["#4f8a2c","#6ba53a"],log:"#5c3d25"},
+ day:{sky:["#4f8fd6","#68a6e2","#86bcec","#a9d3f4"],sun:"#fff6c8",far:"#6d9bb0",mid:"#4f9a46",near:"#3c7d34",top:"#6cc04a",dirt:"#7a5236",leaf:["#3f8f2f","#56a83c"],log:"#5c3d25"},
+ dusk:{sky:["#2a1c4a","#4a2c6e","#7a3f86","#b45a8a"],sun:"#ffd9c2",far:"#5e3f80",mid:"#4c7458",near:"#34523f",top:"#74a86a",dirt:"#4a3338",leaf:["#467a52","#5a9462"],log:"#3a2a2e",night:14},
+ snow:{sky:["#8fb8e0","#a9cbec","#c3dcf3","#dceaf8"],sun:"#ffffff",far:"#9fb4c8",mid:"#d4e0eb",near:"#b7c8d8",top:"#f4f8fc",dirt:"#6b5a52",leaf:["#2f5d4a","#3c6f58"],log:"#4a3a30"},
+ autumn:{sky:["#5d7fa6","#7896b8","#95afc9","#b4c9db"],sun:"#fff1d6",far:"#7f8ea0",mid:"#8a7a3c",near:"#6e5f2e",top:"#a8913f",dirt:"#6a4a32",leaf:["#d0682a","#e39a35"],log:"#4e3424"}};
+function sceneOf(p){if(p.pack==="26.3")return["night",7];if(p.pack==="1.12.2")return["sunset",41];const h=hash(p.id),k=["day","dusk","snow","autumn"];return[k[h%k.length],h%2147483646+1]}
+function scene(c,p){
+  const W=c.width=150,H=c.height=84,g=c.getContext("2d");let [k,s]=sceneOf(p);const S=SCENES[k],r=()=>(s=(s*16807)%2147483647)/2147483647;
+  S.sky.forEach((x,i)=>{g.fillStyle=x;g.fillRect(0,i*15,W,H)});
+  if(S.night)for(let i=0;i<S.night;i++){g.fillStyle="rgba(255,255,255,"+(.3+r()*.6)+")";g.fillRect(r()*W|0,r()*34|0,1,1)}
+  g.fillStyle=S.sun;g.fillRect(S.night?112:24,S.night?9:17,11,11);
+  g.fillStyle=S.night?"rgba(255,255,255,.10)":"rgba(255,255,255,.55)";[[18,13,26],[62,20,34],[104,27,22]].forEach(([x,y,w])=>{g.fillRect(x,y,w,3);g.fillRect(x+5,y-3,w-12,3)});
   const hill=(b,a,f,q)=>x=>Math.round((b+Math.sin(x*f+q)*a+Math.sin(x*f*2.3+q*2)*a*.4)/3)*3;
-  const draw=(h,k,t)=>{for(let x=0;x<W;x+=3){const y=h(x);g.fillStyle=k;g.fillRect(x,y,3,H-y);if(t){g.fillStyle=t;g.fillRect(x,y,3,3)}}};
-  draw(hill(44,7,.05,1),P.far);draw(hill(55,5,.07,3),P.mid,P.top);
-  const n=hill(67,4,.045,.4);
-  for(let x=6;x<W;x+=12+(r()*15|0)){const X=x-x%3,y=n(X),h=9+(r()*3|0)*3;g.fillStyle=P.log;g.fillRect(X,y-h,3,h);for(let a=-6;a<=6;a+=3)for(let b=0;b<12;b+=3){if(Math.abs(a)===6&&(b===0||b===9))continue;g.fillStyle=P.leaf[r()*2|0];g.fillRect(X+a,y-h-9+b,3,3)}}
-  for(let x=0;x<W;x+=3){const y=n(x);g.fillStyle=P.top;g.fillRect(x,y,3,3);for(let Y=y+3;Y<H;Y+=3){g.fillStyle=r()<.2?P.near:P.dirt;g.fillRect(x,Y,3,3)}}
+  const draw=(h,x,t)=>{for(let X=0;X<W;X+=3){const y=h(X);g.fillStyle=x;g.fillRect(X,y,3,H-y);if(t){g.fillStyle=t;g.fillRect(X,y,3,3)}}};
+  // the two pack scenes stay exactly as before (shift 0); other profiles get their own hills
+  const q=p.pack==="26.3"||p.pack==="1.12.2"?0:r()*6;draw(hill(44,7,.05,1+q),S.far);draw(hill(55,5,.07,3+q),S.mid,S.top);
+  const n=hill(67,4,.045,.4+q);
+  for(let x=6;x<W;x+=12+(r()*15|0)){const X=x-x%3,y=n(X),h=9+(r()*3|0)*3;g.fillStyle=S.log;g.fillRect(X,y-h,3,h);for(let a=-6;a<=6;a+=3)for(let b=0;b<12;b+=3){if(Math.abs(a)===6&&(b===0||b===9))continue;g.fillStyle=S.leaf[r()*2|0];g.fillRect(X+a,y-h-9+b,3,3)}}
+  for(let x=0;x<W;x+=3){const y=n(x);g.fillStyle=S.top;g.fillRect(x,y,3,3);for(let Y=y+3;Y<H;Y+=3){g.fillStyle=r()<.2?S.near:S.dirt;g.fillRect(x,Y,3,3)}}
 }
 function head(){const g=$("#head").getContext("2d");const m=["hhhhhhhh","hhhhhhhh","hssssssh","ssssssss","swbssbws","sssnnsss","ssmmmmss","ssssssss"],k={h:"#3a2a20",s:"#c99673",w:"#fff",b:"#37598c",n:"#a8765a",m:"#8a5a48"};m.forEach((l,y)=>[...l].forEach((c,x)=>{g.fillStyle=k[c];g.fillRect(x,y,1,1)}))}
 
-/* views + URL hash (#play #starting #error #mods #mods-add #settings #light, combinable: #mods-add+light) */
-function show(v,keepHash){view=v;const launch=v==="play"&&run!=="idle";
+/* views + URL hash (#play #starting #error #mods #mods-add #settings #new #light, combinable: #mods-add+light) */
+function show(v,keepHash){view=v;const launch=v==="play"&&run!=="idle";closeMenu();
   $("#v-play").hidden=!(v==="play"&&!launch);$("#v-launch").hidden=!launch;$("#v-mods").hidden=v!=="mods";$("#v-settings").hidden=v!=="settings";
   $$("nav button").forEach(b=>b.dataset.view===v?b.setAttribute("aria-current","page"):b.removeAttribute("aria-current"));
   if(v==="mods")mods();if(v==="play")cards();bar();
   if(!keepHash){const h=v==="mods"&&tab==="browse"?"mods-add":v==="play"&&run==="error"?"error":v==="play"&&run==="starting"?"starting":v;
     history.replaceState(null,"","#"+h+(document.documentElement.dataset.theme==="light"?"+light":"")+(offline?"+offline":""))}}
 function route(){const p=location.hash.slice(1).split("+"),h=p[0];offline=p.includes("offline");$("#search").value=p.includes("empty")?"shaderpack":"";if(p.includes("light")||h==="light")theme("light");else if(p.includes("dark"))theme("dark");
-  if(h==="starting")launch(.6);else if(h==="error")launch(1,true);else if(h==="mods-add"){tab="browse";show("mods",1)}else if(h==="mods"){tab="installed";show("mods",1)}else if(h==="settings")show("settings",1);else{stopRun();show("play",1)}}
+  if(h==="starting")launch(.6);else if(h==="error")launch(1,true);else if(h==="mods-add"){tab="browse";show("mods",1)}else if(h==="mods"){tab="installed";show("mods",1)}else if(h==="settings")show("settings",1);
+  else{stopRun();show("play",1);if(h==="new")newProfile()}}
 
-function cards(){const el=$(".versions");
-  if(!el.children.length)Object.keys(VERSIONS).forEach(v=>{const b=document.createElement("button");b.className="version";b.setAttribute("role","radio");b.dataset.v=v;
-    b.innerHTML=`<canvas aria-hidden="true"></canvas><span class="check" aria-hidden="true"><svg viewBox="0 0 16 16" width="16" height="16"><path d="M3 8.5l3 3 7-7" fill="none" stroke="currentColor" stroke-width="2.4"/></svg></span><div class="meta"><b>${v}</b><span></span></div>`;scene(b.firstChild,v);
-    b.onclick=()=>{cur=v;cards();bar();persist()};b.ondblclick=()=>launch();el.append(b)});
-  [...el.children].forEach(b=>{const on=b.dataset.v===cur;b.setAttribute("aria-checked",on);b.tabIndex=on?0:-1;b.querySelector(".meta span").textContent=count(b.dataset.v)+" mods"})}
-$(".versions").onkeydown=e=>{const k=Object.keys(VERSIONS),i=k.indexOf(cur),d={ArrowRight:1,ArrowDown:1,ArrowLeft:-1,ArrowUp:-1}[e.key];if(!d)return;e.preventDefault();cur=k[(i+d+k.length)%k.length];cards();bar();$(`.version[data-v="${cur}"]`).focus()};
+/* play: one card per profile, then "New profile". Rebuilt only when the list changes. */
+let drawn="";
+function cards(){if(T&&!loaded)return;const el=$(".versions"),key=JSON.stringify(profiles);
+  if(key!==drawn){drawn=key;el.textContent="";
+    profiles.forEach(p=>{const s=document.createElement("div");s.className="slot";
+      s.innerHTML=`<button class="version" role="radio"><canvas aria-hidden="true"></canvas><span class="check" aria-hidden="true"><svg viewBox="0 0 16 16" width="16" height="16"><path d="M3 8.5l3 3 7-7" fill="none" stroke="currentColor" stroke-width="2.4"/></svg></span><div class="meta"><b></b><span></span></div></button>`+
+        `<button class="more" aria-haspopup="menu" aria-expanded="false"><svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><circle cx="4" cy="10" r="1.8"/><circle cx="10" cy="10" r="1.8"/><circle cx="16" cy="10" r="1.8"/></svg></button>`;
+      const b=s.firstChild,m=s.lastChild;b.dataset.v=p.id;b.querySelector("b").textContent=p.name;b.querySelector("b").title=p.name;scene(b.querySelector("canvas"),p);
+      m.setAttribute("aria-label","More for "+p.name);
+      b.onclick=()=>{cur=p.id;cards();bar();persist()};b.ondblclick=()=>launch();m.onclick=e=>{e.stopPropagation();openMenu(m,p.id)};el.append(s)});
+    const n=document.createElement("button");n.className="version new";n.id="newCard";
+    n.innerHTML='<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 8v24M8 20h24" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg><b>New profile</b>';
+    n.onclick=()=>newProfile();el.append(n);
+    // up to three cards in a row, fewer when there are fewer, always centered
+    el.style.setProperty("--cols",Math.min(profiles.length+1,3))}
+  $$(".slot .version").forEach(b=>{const on=b.dataset.v===cur,p=P(b.dataset.v);b.setAttribute("aria-checked",on);b.tabIndex=on||!cur?0:-1;b.querySelector(".meta span").textContent=details(p);
+    b.setAttribute("aria-label",p.name+", "+details(p))})}
+$(".versions").onkeydown=e=>{if(!e.target.matches(".slot .version"))return;const k=profiles.map(p=>p.id),i=k.indexOf(cur),d={ArrowRight:1,ArrowDown:1,ArrowLeft:-1,ArrowUp:-1}[e.key];if(!d||!k.length)return;
+  e.preventDefault();cur=k[(i+d+k.length)%k.length];cards();bar();persist();$(`.slot .version[data-v="${CSS.escape(cur)}"]`).focus()};
 
-function bar(){const d=VERSIONS[cur],p=$("#playBtn");$("#barTitle").textContent="Minecraft "+cur;$("#barSub").textContent=`${d.sub} · ${count(cur)} mods · ${ramGB()} GB memory`;
-  const soon=T&&!REAL[cur],login=needLogin()&&!soon&&run!=="starting"&&run!=="running";p.disabled=soon||run==="starting"||run==="running";
-  p.textContent=soon?"Coming soon":login?"Sign in to play":{idle:"Play",done:"Play",starting:"Starting…",running:"Running",error:"Try again"}[run]}
+function bar(){const p=cp(),b=$("#playBtn");
+  if(T&&!loaded){$("#barTitle").textContent="";$("#barSub").textContent="";b.disabled=true;b.textContent="Play";return}
+  if(!p){$("#barTitle").textContent="No profile yet";$("#barSub").textContent="Make one to start playing.";b.disabled=false;b.textContent="New profile";return}
+  $("#barTitle").textContent=p.name;
+  $("#barSub").textContent=["Minecraft "+p.mc,LOADER[p.loader]||p.loader,...(p.pack==="26.3"?["PulseClient "+PULSE]:[]),...(hasMods(p)?[modsText(p.id)]:[]),ramGB()+" GB memory"].join(" · ");
+  const login=needLogin()&&run!=="starting"&&run!=="running";b.disabled=run==="starting"||run==="running";
+  b.textContent=login?"Sign in to play":{idle:"Play",done:"Play",starting:"Starting…",running:"Running",error:"Try again"}[run]}
 
-/* start log */
-function lines(v,fail){const d=VERSIONS[v],L=[],a=(step,cls,t)=>L.push([step,cls,t]),gb=fail?1:ramGB();
-  a("Checking files","l","Starting Minecraft "+v);a(0,"l","Checking game files");a(0,"g","4127 files OK, nothing to download");
+/* menu under "..." */
+let menuFor=null,menuBtn=null;
+function openMenu(btn,id){if(menuFor===id){closeMenu();return}closeMenu();menuFor=id;menuBtn=btn;const m=$("#menu"),r=btn.getBoundingClientRect();m.hidden=false;
+  const w=m.offsetWidth,h=m.offsetHeight;m.style.left=Math.max(8,Math.min(r.right-w,innerWidth-w-8))+"px";m.style.top=(r.bottom+4+h>innerHeight-8?r.top-h-4:r.bottom+4)+"px";
+  btn.setAttribute("aria-expanded","true");m.querySelector("button").focus()}
+function closeMenu(focus){const m=$("#menu");if(m.hidden)return;m.hidden=true;if(menuBtn){menuBtn.setAttribute("aria-expanded","false");if(focus)menuBtn.focus()}menuFor=menuBtn=null}
+$("#menu").onkeydown=e=>{const b=$$("#menu button"),i=b.indexOf(document.activeElement);
+  if(e.key==="Escape"||e.key==="Tab"){e.preventDefault();closeMenu(true)}else if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault();b[(i+(e.key==="ArrowDown"?1:-1)+b.length)%b.length].focus()}};
+addEventListener("pointerdown",e=>{if(!e.target.closest("#menu,.more"))closeMenu()});addEventListener("resize",()=>closeMenu());
+$$("#menu button").forEach(b=>b.onclick=()=>{const id=menuFor,act=b.dataset.act;closeMenu(true);if(act==="rename")renameProfile(id);else if(act==="delete")deleteProfile(id);
+  else T?inv("profile_folder",{id}).catch(e=>toast(String(e))):toast("Opens the folder in the real launcher")});
+
+/* dialogs */
+$$("dialog [data-close]").forEach(b=>b.onclick=()=>b.closest("dialog").close());
+function err(el,m){el.textContent=m||"";el.hidden=!m}
+/* new profile */
+let options=null,np={ver:"",loader:"",start:"pack"};
+const FAKE=["26.4.1","26.4","26.3","26.2","26.1.2","1.21.11","1.21.4","1.20.1","1.19.2","1.18.2","1.16.5","1.14"].map(id=>({id,loaders:id.startsWith("26.4")?["vanilla","fabric"]:["vanilla","fabric","quilt"],pack:id==="26.3"?"fabric":null})).concat([{id:"1.12.2",loaders:["cleanroom"],pack:"cleanroom"}]);
+async function newProfile(){const d=$("#dlgNew");if(d.open)return;err($("#npErr"));$("#npName").value="";d.showModal();$("#npName").focus();
+  const sel=$("#npVer");if(!options){sel.disabled=true;sel.innerHTML="<option>Loading versions…</option>";$("#npCreate").disabled=true;npLoaders()}
+  try{if(!options)options=T?await inv("profile_options"):FAKE}catch(e){err($("#npErr"),String(e));return}
+  sel.disabled=false;$("#npCreate").disabled=false;sel.textContent="";
+  options.forEach(o=>{const x=document.createElement("option");x.value=o.id;x.textContent=o.id+(o.pack==="fabric"?" – PulseClient pack":"");sel.append(x)});
+  // the PulseClient pack version comes first: it is what this launcher is made for
+  np.ver=(options.find(o=>o.pack==="fabric")||options[0]).id;sel.value=np.ver;np.loader="";np.start="pack";npLoaders()}
+function npLoaders(){const o=options&&options.find(x=>x.id===np.ver),seg=$("#npLoader");seg.textContent="";
+  const all=o&&o.id==="1.12.2"?["cleanroom"]:["vanilla","fabric","quilt"];
+  if(o&&!o.loaders.includes(np.loader))np.loader=o.loaders.includes("fabric")?"fabric":o.loaders[0];
+  all.forEach(l=>{const b=document.createElement("button");b.type="button";b.textContent=LOADER[l];const ok=!!o&&o.loaders.includes(l);b.disabled=!ok;
+    if(!ok&&o)b.title=LOADER[l]+" does not exist for Minecraft "+o.id+" yet.";b.setAttribute("aria-pressed",l===np.loader);b.onclick=()=>{np.loader=l;npLoaders()};seg.append(b)});
+  const missing=o?all.filter(l=>!o.loaders.includes(l)):[];
+  $("#npLoaderHint").textContent=o?(LOADER_HINT[np.loader]||"")+(missing.length?" "+missing.map(l=>LOADER[l]).join(" and ")+(missing.length>1?" do":" does")+" not exist for "+o.id+" yet.":""):"";
+  const pack=!!o&&o.pack===np.loader&&np.loader!=="cleanroom";$("#npStartF").hidden=!pack;
+  if(pack){$$("#npStart button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.v===np.start));
+    $("#npStartHint").textContent=np.start==="pack"?"PulseClient and "+(PACKS[o.id].mods.length-1)+" more mods for speed. You can add your own.":"Only "+LOADER[np.loader]+". Add mods in the Mods tab."}}
+$("#npVer").onchange=e=>{np.ver=e.target.value;npLoaders()};
+$$("#npStart button").forEach(b=>b.onclick=()=>{np.start=b.dataset.v;npLoaders()});
+const clean=s=>s.replace(/\s+/g," ").trim();
+$("#npForm").onsubmit=async e=>{e.preventDefault();const name=clean($("#npName").value),c=$("#npCreate");if(c.disabled)return;if(!name){err($("#npErr"),"Give the profile a name.");$("#npName").focus();return}
+  const o=options&&options.find(x=>x.id===np.ver);if(!o)return;const usePack=o.pack===np.loader&&(np.loader==="cleanroom"||np.start==="pack");
+  c.disabled=true;c.textContent="Creating…";err($("#npErr"));
+  try{let p;if(T)p=await inv("profile_create",{name,mc:np.ver,loader:np.loader,usePack});
+    else{if(profiles.some(x=>x.name.toLowerCase()===name.toLowerCase()))throw"A profile with this name already exists.";p={id:name.toLowerCase().replace(/[^a-z0-9]+/g,"-")+"-"+profiles.length,name,mc:np.ver,loader:np.loader,pack:usePack?np.ver:null}}
+    profiles.push(p);added[p.id]=[];off[p.id]=new Set();cur=p.id;$("#dlgNew").close();show("play");persist();toast(p.name+" is ready")}
+  catch(x){err($("#npErr"),String(x))}finally{c.disabled=false;c.textContent="Create"}};
+/* rename + delete */
+let dlgId=null;
+function renameProfile(id){const p=P(id);if(!p)return;dlgId=id;err($("#rnErr"));$("#rnName").value=p.name;$("#dlgRename").showModal();$("#rnName").select()}
+$("#rnForm").onsubmit=async e=>{e.preventDefault();const name=clean($("#rnName").value),p=P(dlgId);if(!p)return;if(!name){err($("#rnErr"),"Give the profile a name.");return}
+  try{const r=T?await inv("profile_rename",{id:p.id,name}):(()=>{if(profiles.some(x=>x!==p&&x.name.toLowerCase()===name.toLowerCase()))throw"A profile with this name already exists.";return{...p,name}})();
+    p.name=r.name;$("#dlgRename").close();cards();bar();if(view==="mods")mods()}catch(x){err($("#rnErr"),String(x))}};
+function deleteProfile(id){const p=P(id);if(!p)return;if(run==="starting"||run==="running")return toast("Close Minecraft first.");dlgId=id;err($("#dlErr"));$("#dlName").textContent="“"+p.name+"”";$("#dlgDelete").showModal()}
+$("#dlForm").onsubmit=async e=>{e.preventDefault();const p=P(dlgId);if(!p)return;
+  try{if(T)await inv("profile_delete",{id:p.id});profiles=profiles.filter(x=>x!==p);delete added[p.id];delete off[p.id];
+    if(cur===p.id)cur=profiles.length?profiles[0].id:null;$("#dlgDelete").close();show(view);persist();toast(p.name+" was moved to the Recycle Bin")}catch(x){err($("#dlErr"),String(x))}};
+
+/* start log (browser preview only) */
+function lines(id,fail){const p=P(id),d=PACKS[p.pack]||{loader:LOADER[p.loader],java:"Java 21"},L=[],a=(step,cls,t)=>L.push([step,cls,t]),gb=fail?1:ramGB();
+  a("Checking files","l",`Starting ${p.name} (Minecraft ${p.mc}, ${LOADER[p.loader]})`);a(0,"l","Checking game files");a(0,"g","4127 files OK, nothing to download");
   a("Preparing Java","l","Using "+d.java);a(0,"l","Memory: "+gb+" GB");
-  a("Loading mods","l","Enabled mods: "+count(v));a(0,"",`[main/INFO]: Loading Minecraft ${v} with ${d.loader}`);
-  [...d.mods,...added[v]].filter(m=>!(off[v]&&off[v].has(mid(m)))).forEach(m=>a(0,"","\t- "+m[0].toLowerCase().replace(/[^a-z0-9]+/g,"-")+(m[3]?" "+m[3]:"")));
-  a(0,"w","[main/WARN]: Error loading class: net/irisshaders/iris/Iris (not installed, this is fine)");
-  a("Starting the game","",`[Render thread/INFO]: ${v==="26.3"?"PulseClient loaded (adaptive mode: on)":"Cleanroom loaded"}`);
+  a("Loading mods","l",hasMods(p)?"Enabled mods: "+count(id):"No mod loader (vanilla)");if(hasMods(p))a(0,"",`[main/INFO]: Loading Minecraft ${p.mc} with ${d.loader}`);
+  [...base(p),...(added[id]||[])].filter(m=>!(off[id]&&off[id].has(mid(m)))).forEach(m=>a(0,"","\t- "+m[0].toLowerCase().replace(/[^a-z0-9]+/g,"-")+(m[3]?" "+m[3]:"")));
+  a("Starting the game","",`[Render thread/INFO]: ${p.pack==="26.3"?"PulseClient loaded (adaptive mode: on)":"Backend library: LWJGL version 3.3.3"}`);
   a(0,"","[Render thread/INFO]: Setting user: Player");a(0,"","[Render thread/INFO]: Reloading ResourceManager: vanilla");
   ["particles","celestials","paintings","shield_patterns","banner_patterns","blocks","items"].forEach(t=>a(0,"",`[Render thread/INFO]: Created: ${t}.png-atlas`));
   if(fail){a(0,"e",'[Render thread/ERROR]: Exception in thread "Render thread" java.lang.OutOfMemoryError: Java heap space');a(0,"e","\tat com.mojang.blaze3d.platform.NativeImage.<init>");a("Start failed","e","Minecraft closed with exit code -1");}
@@ -373,17 +532,18 @@ function addLine([st,c,t]){const r=document.createElement("div");if(st)$("#lStep
   r.innerHTML=`<span class="t">${new Date().toTimeString().slice(0,8)}</span>  <span class="${c}"></span>`;r.lastChild.textContent=(c==="l"||c==="g"||(c==="e"&&!t.startsWith("[")&&!t.startsWith("\t"))?"[Launcher] ":"")+t;
   r.dataset.w=c==="w"||c==="e"?1:"";r.hidden=$("#onlyWarn").checked&&!r.dataset.w;$("#log").append(r)}
 function stopRun(){clearInterval(timer);run="idle"}
+let runName="";
 function finish(fail){const f=$(".pulse .fill");run=fail?"error":"running";$("#v-launch").classList.toggle("failed",!!fail);$("#reason").hidden=!fail;
-  $("#lTitle").textContent=fail?`Minecraft ${cur} did not start`:`Minecraft ${cur} is running`;$("#lStep").textContent=fail?"Read the log below or copy it for help.":"The launcher would close now to free memory.";
+  $("#lTitle").textContent=fail?`${runName} did not start`:`${runName} is running`;$("#lStep").textContent=fail?"Read the log below or copy it for help.":"The launcher would close now to free memory.";
   $("#stop").textContent="Back";f.style.strokeDashoffset=fail?100-100*f.dataset.p:0;show("play")}
 /* prefill: 0..1 = show that much at once (for #starting / #error), else animate */
-function launch(prefill,fail){if(T&&!prefill)return realLaunch();clearInterval(timer);fail=fail||ramGB()<2;const L=lines(cur,fail),box=$("#log"),f=$(".pulse .fill");
+function launch(prefill,fail){if(!cp())return newProfile();if(T&&!prefill)return realLaunch();clearInterval(timer);fail=fail||ramGB()<2;runName=cp().name;const L=lines(cur,fail),box=$("#log"),f=$(".pulse .fill");
   box.textContent="";run="starting";$("#v-launch").classList.remove("failed");$("#reason").hidden=true;$("#stop").textContent="Stop";
-  $("#lTitle").textContent="Starting Minecraft "+cur;show("play");let i=0;
+  $("#lTitle").textContent="Starting "+runName;show("play");let i=0;
   const step=()=>{addLine(L[i++]);const p=i/L.length;f.dataset.p=p;f.style.strokeDashoffset=100-100*p;box.scrollTop=box.scrollHeight};
   if(prefill){const n=Math.round(L.length*prefill);while(i<n)step();if(i>=L.length)finish(fail);else bar();return}
   timer=setInterval(()=>{if(i>=L.length){clearInterval(timer);return finish(fail)}const stick=box.scrollHeight-box.scrollTop-box.clientHeight<40;addLine(L[i++]);const p=i/L.length;f.dataset.p=p;f.style.strokeDashoffset=100-100*p;if(stick)box.scrollTop=box.scrollHeight},110)}
-$("#playBtn").onclick=()=>needLogin()?signIn():launch();
+$("#playBtn").onclick=()=>!cp()?newProfile():needLogin()?signIn():launch();
 $("#stop").onclick=()=>{if(T&&(run==="starting"||run==="running")){inv("stop_game");return}stopRun();show("play")};
 $("#toSettings").onclick=()=>{stopRun();show("settings");$("#ram").focus()};
 $("#onlyWarn").onchange=e=>$$("#log div").forEach(d=>d.hidden=e.target.checked&&!d.dataset.w);
@@ -393,7 +553,7 @@ let tt;function toast(m){const t=$("#toast");t.textContent=m;t.hidden=false;clea
 /* mods: own placeholder icons, a 5x5 mirrored pixel pattern + hue from the name (cached) */
 const ICONS={};
 function tile(n){if(n==="PulseClient")return '<div class="tile" aria-hidden="true"><svg viewBox="0 0 512 512"><use href="#logo"/></svg></div>';
-  if(!ICONS[n]){let h=7;for(const c of n)h=Math.imul(h^c.charCodeAt(0),16777619)>>>0;let bits=Math.imul(h,2654435761)>>>0,r="",on=0;
+  if(!ICONS[n]){const h=hash(n);let bits=Math.imul(h,2654435761)>>>0,r="",on=0;
     for(let y=0;y<5;y++)for(let x=0;x<3;x++){if(bits>>>(y*3+x)&1||(y===2&&x===2&&on<5)){on++;r+=`<rect x="${x}" y="${y}" width="1" height="1"/>`;if(x<2)r+=`<rect x="${4-x}" y="${y}" width="1" height="1"/>`}}
     ICONS[n]=`<div class="tile idn" data-h="${h%360}" aria-hidden="true"><svg viewBox="0 0 5 5" fill="currentColor">${r}</svg></div>`}
   return ICONS[n]}
@@ -410,41 +570,52 @@ function row(m,kind){const r=document.createElement("div");r.className="row";con
   if(bad){b.disabled=true;b.title="Turned off because it does not fit this version"}
   else b.onclick=()=>switchMod(id,isOff);
   r.append(b);return r}
-function card(m){const c=document.createElement("div");c.className="card";const id=mid(m),has=added[cur].some(x=>mid(x)===id),busy=inst[cur+id],pack=VERSIONS[cur].mods.some(x=>x[5]&&x[5]===id);
+function card(m){const c=document.createElement("div");c.className="card";const id=mid(m),has=(added[cur]||[]).some(x=>mid(x)===id),busy=inst[cur+id],pack=base(cp()).some(x=>x[5]&&x[5]===id);
   c.innerHTML=`${tile(m[0])}<div class="txt"><b></b><small></small></div>`;icon(c,m);c.querySelector("b").textContent=m[0];c.querySelector("small").textContent=m[1];
   const b=document.createElement("button");b.className="btn"+(has||busy||pack?"":" main");b.textContent=pack?"Included":has?"Installed":busy?"Installing…":"Install";b.disabled=!!(has||busy||pack);
   b.setAttribute("aria-label",b.textContent.replace("…","")+" "+m[0]);b.onclick=()=>installMod(m);
   c.append(b);return c}
 /* the real work happens in Rust (src-tauri/src/game/mods.rs); without it (browser preview) it is only played */
 function keepScroll(){const y=$("#modList").scrollTop;if(view==="mods")mods();cards();bar();$("#modList").scrollTop=y}
-async function loadMods(v){const s=await inv("mods_state",{version:v}),need=new Set(s.own.flatMap(m=>m.needs));
-  off[v]=new Set([...s.off,...s.local.filter(l=>!l.on).map(l=>"file:"+l.file)]);
-  added[v]=[...s.own.map(m=>[m.title,m.desc,"Added by you",m.version.split("+")[0],need.has(m.id)?1:0,m.id,"",m.icon]),...s.local.map(l=>[l.file.replace(/\.jar$/,""),"From your mods folder","Added by you","",0,"file:"+l.file])]}
-async function change(v,f){try{await f()}catch(e){toast(e==="offline"?"No internet. Try again later.":String(e))}if(T)await loadMods(v).catch(()=>{});keepScroll()}
-function switchMod(id,on){const v=cur;return change(v,async()=>{if(!T){(off[v]??=new Set());on?off[v].delete(id):off[v].add(id);return}
-  if(!await inv("mod_switch",{version:v,id,on}))toast("Minecraft is running. This works from the next start on.")})}
-function removeMod(m){const v=cur,id=mid(m);return change(v,async()=>{if(T)await inv("mod_remove",{version:v,id});else{added[v]=added[v].filter(x=>x!==m);off[v]?.delete(id)}toast(m[0]+" removed")})}
-function installMod(m){const v=cur,id=mid(m);inst[v+id]=1;keepScroll();return change(v,async()=>{try{
-  let more=[];if(T)more=await inv("mod_install",{version:v,id});else{await new Promise(r=>setTimeout(r,1200));added[v].push([m[0],m[1],"Added by you",""])}
-  toast(m[0]+" installed"+(more.length?", together with "+more.join(", "):""))}finally{delete inst[v+id]}})}
+async function loadMods(id){if(!hasMods(P(id))){added[id]=[];off[id]=new Set();return}
+  const s=await inv("mods_state",{profile:id}),need=new Set(s.own.flatMap(m=>m.needs));
+  off[id]=new Set([...s.off,...s.local.filter(l=>!l.on).map(l=>"file:"+l.file)]);
+  added[id]=[...s.own.map(m=>[m.title,m.desc,"Added by you",m.version.split("+")[0],need.has(m.id)?1:0,m.id,"",m.icon]),...s.local.map(l=>[l.file.replace(/\.jar$/,""),"From your mods folder","Added by you","",0,"file:"+l.file])]}
+async function change(id,f){try{await f()}catch(e){toast(e==="offline"?"No internet. Try again later.":String(e))}if(T)await loadMods(id).catch(()=>{});keepScroll()}
+function switchMod(mod,on){const id=cur;return change(id,async()=>{if(!T){(off[id]??=new Set());on?off[id].delete(mod):off[id].add(mod);return}
+  if(!await inv("mod_switch",{profile:id,id:mod,on}))toast("Minecraft is running. This works from the next start on.")})}
+function removeMod(m){const id=cur,x=mid(m);return change(id,async()=>{if(T)await inv("mod_remove",{profile:id,id:x});else{added[id]=added[id].filter(y=>y!==m);off[id]?.delete(x)}toast(m[0]+" removed")})}
+function installMod(m){const id=cur,x=mid(m);inst[id+x]=1;keepScroll();return change(id,async()=>{try{
+  let more=[];if(T)more=await inv("mod_install",{profile:id,id:x});else{await new Promise(r=>setTimeout(r,1200));(added[id]??=[]).push([m[0],m[1],"Added by you",""])}
+  toast(m[0]+" installed"+(more.length?", together with "+more.join(", "):""))}finally{delete inst[id+x]}})}
 /* search: waits until you stop typing, and only the newest answer counts */
 let found=null,asked="",wait=0;
 function search(now){const key=cur+"|"+$("#search").value.trim();if(asked===key&&!now)return;asked=key;found=null;clearTimeout(wait);
-  wait=setTimeout(async()=>{let r;try{r=(await inv("mod_search",{version:cur,query:$("#search").value.trim()})).map(h=>[h.title,h.desc,"","",0,h.id,"",h.icon]);offline=false}
+  wait=setTimeout(async()=>{let r;try{r=(await inv("mod_search",{profile:cur,query:$("#search").value.trim()})).map(h=>[h.title,h.desc,"","",0,h.id,"",h.icon]);offline=false}
     catch(e){r=[];if(e==="offline")offline=true;else toast(String(e))}
     if(asked!==key)return;found=r;if(view==="mods"&&tab==="browse")mods()},now?0:350)}
-function mods(){const seg=$("#modVersion");seg.textContent="";Object.keys(VERSIONS).forEach(v=>{const b=document.createElement("button");b.textContent=v;b.setAttribute("aria-pressed",v===cur);b.onclick=()=>{cur=v;mods();bar();persist()};seg.append(b)});
-  const br=tab==="browse",S=$("#search");$$("#modTab button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.tab===tab));$("#source").hidden=!br;
-  const q=S.value.trim().toLowerCase(),hit=m=>(m[0]+" "+m[1]).toLowerCase().includes(q),L=$("#modList");L.textContent="";
-  S.placeholder=br?"Search Modrinth for "+cur+" mods":"Search installed mods";S.disabled=br&&offline&&!T;if(br&&T)search();
+function mods(){const sel=$("#modProfile"),p=cp(),L=$("#modList");
+  sel.textContent="";profiles.forEach(x=>{const o=document.createElement("option");o.value=x.id;o.textContent=x.name+" ("+x.mc+", "+LOADER[x.loader]+")";sel.append(o)});sel.value=cur||"";sel.disabled=!profiles.length;
+  const usable=hasMods(p),br=tab==="browse"&&usable,S=$("#search");$("#modTab").hidden=!usable;S.hidden=!usable;
+  $$("#modTab button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.tab===tab));$("#source").hidden=!br;L.textContent="";
+  const note=(t,x,btn)=>{const n=document.createElement("div");n.className="notice";n.setAttribute("role","status");n.innerHTML='<div class="txt"><b></b><span></span></div>';n.querySelector("b").textContent=t;
+    if(x)n.querySelector("span").textContent=x;else n.querySelector("span").remove();
+    if(btn){const b=document.createElement("button");b.className="btn main";b.textContent=btn[0];b.onclick=btn[1];n.append(b)}L.append(n)};
+  if(!p)return note("No profile yet","Make a profile on the Play page first.",["New profile",()=>{show("play");newProfile()}]);
+  if(!usable)return note("Vanilla has no mods",`${p.name} is the original game. To add mods, make a profile with Fabric or Quilt.`,["New profile",()=>{show("play");newProfile()}]);
+  const q=S.value.trim().toLowerCase(),hit=m=>(m[0]+" "+m[1]).toLowerCase().includes(q);
+  S.placeholder=br?`Search Modrinth for ${p.mc} ${LOADER[p.loader]} mods`:"Search installed mods";S.disabled=br&&offline&&!T;if(br&&T)search();
   const head=(t,n)=>{const h=document.createElement("h2");h.textContent=t+" ";if(n!=null){const c=document.createElement("span");c.textContent=n;h.append(c)}L.append(h)};
   if(br){if(offline){L.innerHTML='<div class="notice" role="status"><div class="txt"><b>You are offline</b><span>Modrinth can not be searched right now. Your installed mods still work.</span></div><button class="btn" id="retry">Try again</button></div>';
       $("#retry").onclick=()=>{if(!T)return toast("Still offline");offline=false;search(true);mods()};return}
-    if(T&&!found){L.innerHTML='<div class="notice" role="status"><div class="txt"><b>Searching…</b></div></div>';return}
-    const res=T?(q?found:found.filter(m=>!VERSIONS[cur].mods.some(x=>x[5]===m[5]))):VERSIONS[cur].browse.filter(hit);if(res.length){head(q?"Results":"Popular for "+cur);const g=document.createElement("div");g.className="cards";g.append(...res.map(card));L.append(g)}}
-  else{const own=added[cur].filter(hit);if(own.length){head("Added by you",own.length);L.append(...own.map(m=>row(m,"own")))}
-    const ms=VERSIONS[cur].mods.filter(hit);[...new Set(ms.map(m=>m[2]))].forEach(g=>{const a=ms.filter(m=>m[2]===g);head(g,a.length);L.append(...a.map(m=>row(m,"pack")))})}
-  if(!L.children.length){const p=document.createElement("div");p.className="notice";p.innerHTML='<div class="txt"><b></b><span>Check the spelling or try a shorter word.</span></div>';p.querySelector("b").textContent=`No mods found for "${S.value.trim()}"`;L.append(p)}}
+    if(T&&!found)return note("Searching…","");
+    const pre=(PACKS[p.pack]||PACKS["26.3"]).browse,res=T?(q?found:found.filter(m=>!base(p).some(x=>x[5]===m[5]))):pre.filter(hit);
+    if(res.length){head(q?"Results":"Popular for "+p.mc);const g=document.createElement("div");g.className="cards";g.append(...res.map(card));L.append(g)}}
+  else{const own=(added[cur]||[]).filter(hit);if(own.length){head("Added by you",own.length);L.append(...own.map(m=>row(m,"own")))}
+    const ms=base(p).filter(hit);[...new Set(ms.map(m=>m[2]))].forEach(g=>{const a=ms.filter(m=>m[2]===g);head(g,a.length);L.append(...a.map(m=>row(m,"pack")))});
+    if(!q&&!L.children.length)return note("No mods yet",`Add mods for Minecraft ${p.mc} from Modrinth.`,["Add mods",()=>{tab="browse";show("mods")}])}
+  if(!L.children.length){const n=document.createElement("div");n.className="notice";n.innerHTML='<div class="txt"><b></b><span>Check the spelling or try a shorter word.</span></div>';n.querySelector("b").textContent=`No mods found for "${S.value.trim()}"`;L.append(n)}}
+$("#modProfile").onchange=e=>{cur=e.target.value;found=null;asked="";mods();bar();cards();persist()};
 $$("#modTab button").forEach(b=>b.onclick=()=>{tab=b.dataset.tab;$("#search").value="";show("mods")});$("#search").oninput=mods;
 $$("nav button").forEach(b=>b.onclick=()=>{if(b.dataset.view==="mods")tab="installed";show(b.dataset.view)});
 
@@ -476,16 +647,17 @@ $("#account").onclick=async()=>{if(!window.__TAURI__)return;
 const T=window.__TAURI__, inv=(c,a)=>T.core.invoke(c,a);
 const on=id=>$(id).getAttribute("aria-checked")==="true";
 let loaded=false;
-function persist(){if(!T||!loaded)return;inv("save_settings",{settings:{memory_gb:ramGB(),theme:document.documentElement.dataset.theme,close_on_start:on("#swClose"),show_log:on("#swLog"),version:cur}}).catch(e=>toast("Could not save settings: "+e))}
-if(T){added={};off={};for(const v in VERSIONS){added[v]=[];loadMods(v).catch(()=>{}).then(()=>{cards();bar();if(view==="mods")mods()})}
+function persist(){if(!T||!loaded)return;inv("save_settings",{settings:{memory_gb:ramGB(),theme:document.documentElement.dataset.theme,close_on_start:on("#swClose"),show_log:on("#swLog"),profile:cur||""}}).catch(e=>toast("Could not save settings: "+e))}
+if(T){profiles=[];added={};off={};cur=null;
   inv("account").then(a=>{acct=a;showAcct()});
   const w=T.window.getCurrentWindow();$("#winMin").onclick=()=>w.minimize();$("#winMax").onclick=()=>w.toggleMaximize();$("#winClose").onclick=()=>w.close();
   inv("get_paths").then(p=>{$("#pathGame").textContent=p.game;$("#pathLogs").textContent=p.logs;$("#pathJava").textContent=p.java});
-  inv("load_settings").then(s=>{$("#ram").value=s.memory_gb;theme(s.theme);$("#swClose").setAttribute("aria-checked",s.close_on_start);$("#swLog").setAttribute("aria-checked",s.show_log);
-    if(VERSIONS[s.version])cur=s.version;ram();cards();bar();loaded=true})}
+  Promise.all([inv("profiles_list"),inv("load_settings")]).then(([list,s])=>{profiles=list;profiles.forEach(p=>{added[p.id]=[];off[p.id]=new Set()});
+    $("#ram").value=s.memory_gb;theme(s.theme);$("#swClose").setAttribute("aria-checked",s.close_on_start);$("#swLog").setAttribute("aria-checked",s.show_log);
+    cur=P(s.profile)?s.profile:profiles.length?profiles[0].id:null;ram();show(view,1);loaded=true;
+    profiles.forEach(p=>loadMods(p.id).catch(()=>{}).then(()=>{cards();bar();if(view==="mods"&&cur===p.id)mods()}))})}
 
 /* real start (Tauri): events from Rust, see src-tauri/src/game/mod.rs */
-const REAL={"26.3":true,"1.12.2":true};
 const KIND={info:"l",ok:"g",warn:"w",error:"e",game:""};
 function addReal(ev){const box=$("#log"),stick=box.scrollHeight-box.scrollTop-box.clientHeight<40,r=document.createElement("div"),c=KIND[ev.kind]??"";
   r.innerHTML=`<span class="t">${new Date().toTimeString().slice(0,8)}</span>  <span class="${c}"></span>`;r.lastChild.textContent=ev.text;
@@ -493,19 +665,19 @@ function addReal(ev){const box=$("#log"),stick=box.scrollHeight-box.scrollTop-bo
   if(box.childElementCount>3000)for(let i=0;i<500;i++)box.firstElementChild.remove(); // keep the page light
   if(stick)box.scrollTop=box.scrollHeight}
 function onEv(ev){const f=$(".pulse .fill");
-  if(run!=="starting"&&ev.step&&!ev.state){run="starting";$("#v-launch").classList.remove("failed");$("#reason").hidden=true;$("#stop").textContent="Stop";$("#lTitle").textContent="Starting Minecraft "+cur;show("play")}
+  if(run!=="starting"&&ev.step&&!ev.state){run="starting";runName=runName||(cp()?cp().name:"Minecraft");$("#v-launch").classList.remove("failed");$("#reason").hidden=true;$("#stop").textContent="Stop";$("#lTitle").textContent="Starting "+runName;show("play")}
   if(ev.step)$("#lStep").textContent=ev.step;
   if(ev.progress!=null){f.dataset.p=ev.progress;f.style.strokeDashoffset=100-100*ev.progress}
   if(ev.text)addReal(ev);
-  if(ev.state==="running"){run="running";$("#lTitle").textContent=`Minecraft ${cur} is running`;bar()}
-  if(ev.state==="exited"){run="done";$("#lTitle").textContent=`Minecraft ${cur} closed`;$("#lStep").textContent="";$("#stop").textContent="Back";bar()}
+  if(ev.state==="running"){run="running";$("#lTitle").textContent=`${runName} is running`;bar()}
+  if(ev.state==="exited"){run="done";$("#lTitle").textContent=`${runName} closed`;$("#lStep").textContent="";$("#stop").textContent="Back";bar()}
   if(ev.state==="failed"){run="error";$("#v-launch").classList.add("failed");const [t,x]=ev.reason||["Minecraft did not start.","Copy the log and send it to us."];
     $("#reasonTitle").textContent=t;$("#reasonText").textContent=x;$("#toSettings").hidden=!/memory/i.test(t);$("#reason").hidden=false;
-    $("#lTitle").textContent=`Minecraft ${cur} did not start`;$("#lStep").textContent="Read the log below or copy it for help.";$("#stop").textContent="Back";bar()}}
-async function realLaunch(){if(!REAL[cur])return;clearInterval(timer);const f=$(".pulse .fill");$("#log").textContent="";run="starting";
-  $("#v-launch").classList.remove("failed");$("#reason").hidden=true;$("#stop").textContent="Stop";$("#lTitle").textContent="Starting Minecraft "+cur;$("#lStep").textContent="Checking files";
+    $("#lTitle").textContent=`${runName} did not start`;$("#lStep").textContent="Read the log below or copy it for help.";$("#stop").textContent="Back";bar()}}
+async function realLaunch(){const p=cp();if(!p)return;clearInterval(timer);const f=$(".pulse .fill");$("#log").textContent="";run="starting";runName=p.name;
+  $("#v-launch").classList.remove("failed");$("#reason").hidden=true;$("#stop").textContent="Stop";$("#lTitle").textContent="Starting "+runName;$("#lStep").textContent="Checking files";
   f.dataset.p=0;f.style.strokeDashoffset=100;show("play");
-  try{await inv("launch",{version:cur})}catch(e){onEv({kind:"error",text:"[Launcher] "+e,state:"failed",reason:["Minecraft did not start.",String(e)]})}}
+  try{await inv("launch",{profile:p.id})}catch(e){onEv({kind:"error",text:"[Launcher] "+e,state:"failed",reason:["Minecraft did not start.",String(e)]})}}
 /* a reopened window (after a crash) shows the log of the run again */
 if(T)T.event.listen("launch",e=>onEv(e.payload)).then(()=>inv("history")).then(h=>{if(h.length){h.forEach(onEv);return false}return inv("autostart")}).then(a=>{if(a)setTimeout(realLaunch,300)});
 

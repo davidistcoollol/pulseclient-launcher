@@ -1,5 +1,5 @@
 //! The Mods tab: switch mods on and off, search Modrinth, install mods with everything they need, remove them.
-//! What the player changed is kept in instances/<version>/.pulseclient-mods.json; a mod that is off is "x.jar.disabled".
+//! What the player changed is kept in instances/<profile>/.pulseclient-mods.json; a mod that is off is "x.jar.disabled".
 
 use super::download::{self, Job};
 use super::pack::{self, Pack};
@@ -84,9 +84,34 @@ fn file_ok(f: &str) -> bool {
     f.ends_with(".jar") && !f.starts_with('.') && !f.contains(['/', '\\', ':', '*', '?', '"', '<', '>', '|']) && !f.contains("..")
 }
 
-fn ctx(version: &str) -> Result<(&'static Pack, PathBuf), String> {
-    let pack = pack::get(version).ok_or("This version is not ready yet.")?;
-    Ok((pack, crate::settings::data_dir().join("instances").join(version)))
+/// Everything a mods command needs to know about the profile.
+struct Ctx {
+    /// the PulseClient pack the profile follows, if any
+    pack: Option<&'static Pack>,
+    inst: PathBuf,
+    /// Minecraft version
+    mc: String,
+    /// what Modrinth calls the loaders whose mods run here
+    loaders: Vec<&'static str>,
+}
+
+impl Ctx {
+    fn file_of(&self, id: &str) -> Option<String> {
+        self.pack.and_then(|p| p.file_of(id))
+    }
+}
+
+fn ctx(profile: &str) -> Result<Ctx, String> {
+    let p = crate::profiles::get(profile)?;
+    let loaders = p.mod_loaders();
+    if loaders.is_empty() {
+        return Err("Vanilla has no mods. Make a profile with Fabric or Quilt to add mods.".into());
+    }
+    let pack = match &p.pack {
+        Some(id) => Some(pack::get(id).ok_or("This PulseClient pack is not in this launcher version.")?),
+        None => None,
+    };
+    Ok(Ctx { pack, inst: p.dir(), mc: p.mc, loaders })
 }
 
 async fn get(client: &Client, path: &str, params: &[(&str, String)]) -> Result<Value, String> {
@@ -100,8 +125,9 @@ async fn get(client: &Client, path: &str, params: &[(&str, String)]) -> Result<V
 
 /// What the page needs to draw the list: switched-off ids, mods from Modrinth, and jars from the folder.
 #[tauri::command]
-pub fn mods_state(version: String) -> Result<Value, String> {
-    let (pack, inst) = ctx(&version)?;
+pub fn mods_state(profile: String) -> Result<Value, String> {
+    let c = ctx(&profile)?;
+    let inst = c.inst;
     let dir = inst.join("mods");
     let _guard = STATE.lock().unwrap();
     let mut s = load(&inst);
@@ -111,7 +137,7 @@ pub fn mods_state(version: String) -> Result<Value, String> {
     if s.own.len() != before {
         save(&inst, &s)?;
     }
-    let known = pack.mod_files();
+    let known = c.pack.map(|p| p.mod_files()).unwrap_or_default();
     let mut local = vec![];
     for e in std::fs::read_dir(&dir).into_iter().flatten().flatten() {
         let name = e.file_name().to_string_lossy().to_string();
@@ -125,10 +151,11 @@ pub fn mods_state(version: String) -> Result<Value, String> {
 
 /// Returns false when the game has the file open: the switch then works from the next start on.
 #[tauri::command]
-pub fn mod_switch(version: String, id: String, on: bool) -> Result<bool, String> {
-    let (pack, inst) = ctx(&version)?;
+pub fn mod_switch(profile: String, id: String, on: bool) -> Result<bool, String> {
+    let c = ctx(&profile)?;
+    let inst = &c.inst;
     let _guard = STATE.lock().unwrap();
-    let mut s = load(&inst);
+    let mut s = load(inst);
     if let Some(file) = id.strip_prefix("file:") {
         if !file_ok(file) { return Err("Unknown mod.".into()); }
         return place(&inst.join("mods").join(file), on).map(|_| true).map_err(|_| "Close Minecraft first.".into());
@@ -136,16 +163,18 @@ pub fn mod_switch(version: String, id: String, on: bool) -> Result<bool, String>
     id_ok(&id)?;
     s.off.retain(|x| *x != id);
     if !on { s.off.push(id.clone()); }
-    save(&inst, &s)?;
-    let file = s.own.iter().find(|m| m.id == id).map(|m| m.file.clone()).or(pack.file_of(&id));
+    save(inst, &s)?;
+    let file = s.own.iter().find(|m| m.id == id).map(|m| m.file.clone()).or(c.file_of(&id));
     Ok(file.is_none_or(|f| place(&inst.join("mods").join(f), on).is_ok()))
 }
 
 #[tauri::command]
-pub async fn mod_search(version: String, query: String) -> Result<Value, String> {
-    let (pack, _) = ctx(&version)?;
+pub async fn mod_search(profile: String, query: String) -> Result<Value, String> {
+    let c = ctx(&profile)?;
     let q = query.trim().to_string();
-    let mut facets = json!([[format!("versions:{version}")], [format!("categories:{}", pack.mod_loader())], ["project_type:mod"], ["client_side:required", "client_side:optional"]]);
+    // inner lists are "or": a Quilt profile finds Quilt and Fabric mods
+    let loaders: Vec<String> = c.loaders.iter().map(|l| format!("categories:{l}")).collect();
+    let mut facets = json!([[format!("versions:{}", c.mc)], loaders, ["project_type:mod"], ["client_side:required", "client_side:optional"]]);
     if q.is_empty() {
         // "Popular": libraries come along by themselves when a mod needs them
         facets.as_array_mut().unwrap().push(json!(["categories!=library"]));
@@ -158,17 +187,18 @@ pub async fn mod_search(version: String, query: String) -> Result<Value, String>
 
 /// Installs the newest fitting version and every mod it needs. Returns the titles of the needed mods that came along.
 #[tauri::command]
-pub async fn mod_install(version: String, id: String) -> Result<Vec<String>, String> {
-    let (pack, inst) = ctx(&version)?;
+pub async fn mod_install(profile: String, id: String) -> Result<Vec<String>, String> {
+    let c = ctx(&profile)?;
+    let (inst, version) = (&c.inst, c.mc.as_str());
     let client = download::client();
-    let have = load(&inst);
+    let have = load(inst);
     let mut queue: Vec<(String, Option<Value>)> = vec![(id.clone(), None)];
     let (mut new, mut jobs, mut turn_on): (Vec<Own>, Vec<Job>, Vec<String>) = (vec![], vec![], vec![]);
     let mut skipped: Vec<String> = vec![];
     while let Some((pid, fixed)) = queue.pop() {
         id_ok(&pid)?;
         if new.iter().any(|m| m.id == pid) { continue; }
-        if pack.file_of(&pid).is_some() || have.own.iter().any(|m| m.id == pid) {
+        if c.file_of(&pid).is_some() || have.own.iter().any(|m| m.id == pid) {
             turn_on.push(pid);
             continue;
         }
@@ -176,7 +206,7 @@ pub async fn mod_install(version: String, id: String) -> Result<Vec<String>, Str
         let project = get(&client, &format!("project/{pid}"), &[]).await?;
         let title = project["title"].as_str().unwrap_or(&pid).to_string();
         // one download for several loaders also lists what only the other loaders need (Zoomify: KotlinLangForge)
-        if pid != id && project["loaders"].as_array().is_some_and(|l| !l.iter().any(|x| x == pack.mod_loader())) {
+        if pid != id && project["loaders"].as_array().is_some_and(|l| !l.iter().any(|x| c.loaders.iter().any(|y| x == y))) {
             skipped.push(pid);
             continue;
         }
@@ -184,7 +214,7 @@ pub async fn mod_install(version: String, id: String) -> Result<Vec<String>, Str
             Some(v) => v,
             None => {
                 let list = get(&client, &format!("project/{pid}/version"), &[
-                    ("loaders", json!([pack.mod_loader()]).to_string()), ("game_versions", json!([version]).to_string()),
+                    ("loaders", json!(c.loaders).to_string()), ("game_versions", json!([version]).to_string()),
                 ]).await?;
                 let list = list.as_array().cloned().unwrap_or_default();
                 // newest first; a finished release wins over a beta
@@ -215,7 +245,7 @@ pub async fn mod_install(version: String, id: String) -> Result<Vec<String>, Str
                 // only a clash with the whole mod counts, not with one old version of it
                 Some("incompatible") if ver.is_none() => {
                     let Some(p) = p.filter(|p| !have.off.iter().any(|o| o == p)) else { continue };
-                    let other = have.own.iter().find(|m| m.id == p).map(|m| m.title.clone()).or(pack.file_of(p));
+                    let other = have.own.iter().find(|m| m.id == p).map(|m| m.title.clone()).or(c.file_of(p));
                     if let Some(other) = other { return Err(format!("{title} does not work together with {other}.")); }
                 }
                 _ => {}
@@ -239,20 +269,20 @@ pub async fn mod_install(version: String, id: String) -> Result<Vec<String>, Str
     download::run(&client, jobs, &AtomicBool::new(false), |_, _| {}).await?;
 
     let _guard = STATE.lock().unwrap();
-    let mut s = load(&inst);
+    let mut s = load(inst);
     for m in &new { if !s.own.iter().any(|o| o.id == m.id) { s.own.push(m.clone()); } }
     s.off.retain(|o| !turn_on.contains(o) && !new.iter().any(|m| m.id == *o));
-    save(&inst, &s)?;
+    save(inst, &s)?;
     for p in &turn_on {
-        if let Some(f) = s.own.iter().find(|m| m.id == *p).map(|m| m.file.clone()).or(pack.file_of(p)) { let _ = place(&inst.join("mods").join(f), true); }
+        if let Some(f) = s.own.iter().find(|m| m.id == *p).map(|m| m.file.clone()).or(c.file_of(p)) { let _ = place(&inst.join("mods").join(f), true); }
     }
     Ok(new.into_iter().filter(|m| m.dep).map(|m| m.title).collect())
 }
 
 /// Removes a mod and the needed mods that came with it, unless another mod still needs them.
 #[tauri::command]
-pub fn mod_remove(version: String, id: String) -> Result<(), String> {
-    let (_, inst) = ctx(&version)?;
+pub fn mod_remove(profile: String, id: String) -> Result<(), String> {
+    let inst = ctx(&profile)?.inst;
     let _guard = STATE.lock().unwrap();
     let mut s = load(&inst);
     let mut next = Some(id);

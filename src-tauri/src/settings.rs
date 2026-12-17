@@ -12,13 +12,14 @@ pub struct Settings {
     pub theme: String,
     pub close_on_start: bool,
     pub show_log: bool,
-    /// Last selected Minecraft version.
-    pub version: String,
+    /// Last selected profile (its id). Before profiles existed this was the Minecraft version, which is now the id of its profile.
+    #[serde(alias = "version")]
+    pub profile: String,
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { memory_gb: 2.0, theme: "dark".into(), close_on_start: true, show_log: true, version: "26.3".into() }
+        Self { memory_gb: 2.0, theme: "dark".into(), close_on_start: true, show_log: true, profile: "26.3".into() }
     }
 }
 
