@@ -9,19 +9,28 @@ performance pack, and closes its window while you play to leave the memory to th
 > Please use the [PulseClient modpack](https://github.com/davidistcoollol/pulseclient/releases) with
 > Prism Launcher or the Modrinth App for now.
 
-![Choosing a Minecraft version](docs/play.png)
-![Adding mods from Modrinth](docs/mods.png)
+![Your profiles](docs/play.png)
+![Mods of one profile](docs/mods.png)
 
 ## What it does
 
-| Minecraft | Mod loader | Pack |
-|---|---|---|
-| 26.3 | Fabric | PulseClient, Sodium, Lithium and more |
-| 1.12.2 | Cleanroom (a Forge successor) | Nothirium, VintageFix, Alfheim and more |
+**Profiles.** Each profile has a name, a Minecraft version, a mod loader and a game folder of its own
+(worlds, settings, mods). Java, game files and sounds are shared, so a new profile takes little space.
+It starts with two profiles, made from the PulseClient packs:
+
+| Profile | Minecraft | Mod loader | Pack |
+|---|---|---|---|
+| PulseClient 26.3 | 26.3 | Fabric | PulseClient, Sodium, Lithium and more |
+| PulseClient 1.12.2 | 1.12.2 | Cleanroom (a Forge successor) | Nothirium, VintageFix, Alfheim and more |
+
+Make your own for any release from 1.14 on, with **Vanilla**, **Fabric** or **Quilt**, empty or with the
+PulseClient pack as a start. Deleted profiles go to the Recycle Bin.
 
 - Downloads the original game files from Mojang, and the mods from the places their authors publish them
   (Modrinth, GitHub). Game files and pack mods are checked with SHA-1. Mods are only loaded on top, the game file is not changed.
-- Mods tab: switch mods on and off, search Modrinth, install a mod together with what it needs.
+- Mods tab, per profile: switch mods on and off, search Modrinth, install a mod together with what it needs.
+  Quilt profiles also find Fabric mods.
+- Each version gets the Java it needs from Mojang (8 to 25). Minecraft 1.14 to 1.18.1 start with safe log settings against Log4Shell.
 - Shows the live game log and, if the game does not start, a short reason.
 
 ## Sign-in and privacy
