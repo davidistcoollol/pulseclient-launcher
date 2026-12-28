@@ -4,10 +4,11 @@ A small, free launcher for Minecraft: Java Edition, made for weak laptops. Pick 
 it installs the original game, Java and the [PulseClient](https://github.com/davidistcoollol/pulseclient)
 performance pack, and closes its window while you play to leave the memory to the game.
 
-> **In development, no download yet.** The launcher needs access to the Minecraft sign-in service.
-> The request was sent to Mojang in December 2026. Until it is approved, nobody can play with it.
-> Please use the [PulseClient modpack](https://github.com/davidistcoollol/pulseclient/releases) with
-> Prism Launcher or the Modrinth App for now.
+**[Download the launcher](../../releases/latest)** (Windows 10 and 11, 64-bit). You need a Microsoft account that owns Minecraft: Java Edition.
+
+> **Early version.** It works, but it is new and has only been tested on one PC so far. Something broken? Please open an [issue](../../issues).
+> Windows may warn about an unknown publisher, because the installer is not signed with a paid certificate.
+> Only download it from this page.
 
 ![Your profiles](docs/play.png)
 ![Mods of one profile](docs/mods.png)
@@ -39,6 +40,7 @@ PulseClient pack as a start. Deleted profiles go to the Recycle Bin.
 - It only uses the sign-in to get your player name and to check that you own Minecraft: Java Edition.
   **You cannot play without an account that owns the game.**
 - The sign-in is stored on your PC only, encrypted for your Windows user, and removed when you sign out.
+- When it opens, the launcher asks GitHub for its newest version number and Mojang for your skin.
 - No ads, no tracking, no server of our own. The code is in [`src-tauri/src/auth.rs`](src-tauri/src/auth.rs).
 
 ## Build

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PulseClient Launcher (preview)</title>
+<title>PulseClient Launcher</title>
 <style>
 :root{
   --ground:#121316; --panel:#1a1c20; --raised:#24272c; --line:#30343b;
@@ -43,6 +43,8 @@ nav button[aria-current=page]::after{content:"";position:absolute;left:16px;righ
 .right{margin-left:auto;display:flex;align-items:center;gap:8px}
 .account{display:flex;align-items:center;gap:8px;padding:8px 12px 8px 8px;border-radius:8px}
 .account:hover{background:var(--raised)}
+.update{height:32px;padding:0 12px;border:1px solid var(--line);border-radius:6px;background:var(--raised);font-size:var(--fs-s);white-space:nowrap}
+.update:hover{border-color:var(--muted)}
 .account canvas{width:24px;height:24px;image-rendering:pixelated;border-radius:4px}
 .win{display:flex;color:var(--muted)}
 .win button{width:40px;height:40px;display:grid;place-items:center;border-radius:8px;color:var(--muted)}
@@ -205,6 +207,7 @@ input[type=checkbox]{accent-color:var(--accent);width:16px;height:16px}
       <button data-view="settings">Settings</button>
     </nav>
     <div class="right">
+      <button class="update" id="update" hidden></button>
       <button class="account" id="account"><canvas id="head" width="8" height="8" aria-hidden="true"></canvas><span id="accName">Player</span></button>
       <div class="win">
         <button id="winMin" aria-label="Minimize"><svg viewBox="0 0 11 11" aria-hidden="true"><path d="M0 5.5h11" stroke="currentColor"/></svg></button>
@@ -335,7 +338,7 @@ input[type=checkbox]{accent-color:var(--accent);width:16px;height:16px}
 
 <script>
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
-const PULSE="0.12.2"; // from pulseclient-mod/CHANGELOG.md
+const PULSE="0.12.3"; // from pulseclient-mod/CHANGELOG.md
 /* The PulseClient packs that come with the launcher. 26.3 = pulseclient-mod/pack (modrinth.index.json + own jar): 25 mods.
    1.12.2 = src-tauri/packs/1.12.2 (Cleanroom): 9 mods. [name, text, group, version, needed, Modrinth id]; tools/check_ui.py compares it with the packs */
 const PACKS={
@@ -397,7 +400,11 @@ function details(p){return [p.mc,LOADER[p.loader]||p.loader,...(hasMods(p)?[mods
 const ramGB=()=>+$("#ram").value;
 function hash(s){let h=7;for(const c of s)h=Math.imul(h^c.charCodeAt(0),16777619)>>>0;return h}
 
-/* thumbnails: own pixel scenes, drawn once per card. The two packs keep their look, other profiles get one of the rest. */
+/* card pictures: the two packs show what was new in their Minecraft version (own Blender renders in ui/pics, no Mojang art).
+   Other profiles get an own pixel scene, drawn once per card. */
+const PICS={"26.3":"pics/26.3.jpg","1.12.2":"pics/1.12.2.jpg"};
+function picture(c,p){const src=PICS[p.pack];if(!src)return scene(c,p);const i=new Image();i.onerror=()=>scene(c,p);
+  i.onload=()=>{c.width=i.width;c.height=i.height;c.style.imageRendering="auto";c.getContext("2d").drawImage(i,0,0)};i.src=src}
 const SCENES={
  night:{sky:["#13233f","#1d3a5c","#2d5b78","#4d8a94"],sun:"#e8f2ee",far:"#1f4a56",mid:"#17613f",near:"#0f4a33",top:"#2b8a56",dirt:"#3a2f2d",leaf:["#1f7a4c","#2a9560"],log:"#2d2220",night:38},
  sunset:{sky:["#f7a35c","#f9bd74","#fbd596","#fde8bd"],sun:"#fff6dc",far:"#b98b8a",mid:"#86a54a",near:"#5f8f36",top:"#8dbb4c",dirt:"#7a5236",leaf:["#4f8a2c","#6ba53a"],log:"#5c3d25"},
@@ -420,7 +427,7 @@ function scene(c,p){
   for(let x=6;x<W;x+=12+(r()*15|0)){const X=x-x%3,y=n(X),h=9+(r()*3|0)*3;g.fillStyle=S.log;g.fillRect(X,y-h,3,h);for(let a=-6;a<=6;a+=3)for(let b=0;b<12;b+=3){if(Math.abs(a)===6&&(b===0||b===9))continue;g.fillStyle=S.leaf[r()*2|0];g.fillRect(X+a,y-h-9+b,3,3)}}
   for(let x=0;x<W;x+=3){const y=n(x);g.fillStyle=S.top;g.fillRect(x,y,3,3);for(let Y=y+3;Y<H;Y+=3){g.fillStyle=r()<.2?S.near:S.dirt;g.fillRect(x,Y,3,3)}}
 }
-function head(){const g=$("#head").getContext("2d");const m=["hhhhhhhh","hhhhhhhh","hssssssh","ssssssss","swbssbws","sssnnsss","ssmmmmss","ssssssss"],k={h:"#3a2a20",s:"#c99673",w:"#fff",b:"#37598c",n:"#a8765a",m:"#8a5a48"};m.forEach((l,y)=>[...l].forEach((c,x)=>{g.fillStyle=k[c];g.fillRect(x,y,1,1)}))}
+function head(){const g=$("#head").getContext("2d");g.clearRect(0,0,8,8);const m=["hhhhhhhh","hhhhhhhh","hssssssh","ssssssss","swbssbws","sssnnsss","ssmmmmss","ssssssss"],k={h:"#3a2a20",s:"#c99673",w:"#fff",b:"#37598c",n:"#a8765a",m:"#8a5a48"};m.forEach((l,y)=>[...l].forEach((c,x)=>{g.fillStyle=k[c];g.fillRect(x,y,1,1)}))}
 
 /* views + URL hash (#play #starting #error #mods #mods-add #settings #new #light, combinable: #mods-add+light) */
 function show(v,keepHash){view=v;const launch=v==="play"&&run!=="idle";closeMenu();
@@ -440,7 +447,7 @@ function cards(){if(T&&!loaded)return;const el=$(".versions"),key=JSON.stringify
     profiles.forEach(p=>{const s=document.createElement("div");s.className="slot";
       s.innerHTML=`<button class="version" role="radio"><canvas aria-hidden="true"></canvas><span class="check" aria-hidden="true"><svg viewBox="0 0 16 16" width="16" height="16"><path d="M3 8.5l3 3 7-7" fill="none" stroke="currentColor" stroke-width="2.4"/></svg></span><div class="meta"><b></b><span></span></div></button>`+
         `<button class="more" aria-haspopup="menu" aria-expanded="false"><svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><circle cx="4" cy="10" r="1.8"/><circle cx="10" cy="10" r="1.8"/><circle cx="16" cy="10" r="1.8"/></svg></button>`;
-      const b=s.firstChild,m=s.lastChild;b.dataset.v=p.id;b.querySelector("b").textContent=p.name;b.querySelector("b").title=p.name;scene(b.querySelector("canvas"),p);
+      const b=s.firstChild,m=s.lastChild;b.dataset.v=p.id;b.querySelector("b").textContent=p.name;b.querySelector("b").title=p.name;picture(b.querySelector("canvas"),p);
       m.setAttribute("aria-label","More for "+p.name);
       b.onclick=()=>{cur=p.id;cards();bar();persist()};b.ondblclick=()=>launch();m.onclick=e=>{e.stopPropagation();openMenu(m,p.id)};el.append(s)});
     const n=document.createElement("button");n.className="version new";n.id="newCard";
@@ -627,7 +634,7 @@ $$("#theme button").forEach(b=>b.onclick=()=>{theme(b.dataset.v);show("settings"
 $$(".settings .sw").forEach(b=>b.onclick=()=>{b.setAttribute("aria-checked",b.getAttribute("aria-checked")!=="true");persist()});
 $("#javaBtn").onclick=e=>{const o=$("#javaDetails").hidden;$("#javaDetails").hidden=!o;e.target.setAttribute("aria-expanded",o);e.target.textContent=o?"Hide":"Details"};
 $$("[data-open]").forEach(b=>b.onclick=()=>T?inv("open_folder",{kind:b.dataset.open}).catch(e=>toast("Could not open the folder: "+e)):toast("Opens the folder in the real launcher"));
-$("#aboutVer").textContent="Preview · comes with PulseClient "+PULSE;
+$("#aboutVer").textContent="Comes with PulseClient "+PULSE;
 
 /* account: Microsoft sign-in (Rust: src-tauri/src/auth.rs). Nothing starts without it. */
 let acct=null,signing=false,outArmed=0;
@@ -635,13 +642,17 @@ function needLogin(){return !!window.__TAURI__&&!acct}
 function showAcct(){const n=$("#accName"),b=$("#account");
   n.textContent=signing?"Waiting for browser…":outArmed?"Sign out?":acct?acct.name:"Sign in";
   b.title=signing?"Click to cancel the sign-in":acct?`Signed in as ${acct.name}. Click to sign out.`:"Sign in with your Microsoft account";bar()}
+/* the player's own face: 8x8 pixels of the skin, with the hat layer on top. Without a skin the drawn head stays. */
+async function face(){head();const who=acct&&acct.uuid;if(!T||!who)return;const src=await inv("skin").catch(()=>null);if(!src)return;
+  const i=new Image();i.onload=()=>{if(!acct||acct.uuid!==who)return;const g=$("#head").getContext("2d");g.imageSmoothingEnabled=false;g.clearRect(0,0,8,8);const u=i.width/64;
+    g.drawImage(i,8*u,8*u,8*u,8*u,0,0,8,8);g.drawImage(i,40*u,8*u,8*u,8*u,0,0,8,8)};i.src=src}
 async function signIn(){if(signing)return;signing=true;showAcct();
-  try{acct=await inv("sign_in");toast("Signed in as "+acct.name)}catch(e){if(e!=="cancelled")toast(String(e))}finally{signing=false;showAcct()}}
+  try{acct=await inv("sign_in");face();toast("Signed in as "+acct.name)}catch(e){if(e!=="cancelled")toast(String(e))}finally{signing=false;showAcct()}}
 $("#account").onclick=async()=>{if(!window.__TAURI__)return;
   if(signing){inv("sign_in_cancel");return}
   if(!acct)return signIn();
   if(!outArmed){outArmed=setTimeout(()=>{outArmed=0;showAcct()},3000);showAcct();return} // second click within 3 s signs out
-  clearTimeout(outArmed);outArmed=0;await inv("sign_out");acct=null;toast("Signed out");showAcct()};
+  clearTimeout(outArmed);outArmed=0;await inv("sign_out");acct=null;face();toast("Signed out");showAcct()};
 
 /* Tauri bridge. In a normal browser (design preview) T is undefined and everything stays a preview. */
 const T=window.__TAURI__, inv=(c,a)=>T.core.invoke(c,a);
@@ -649,9 +660,10 @@ const on=id=>$(id).getAttribute("aria-checked")==="true";
 let loaded=false;
 function persist(){if(!T||!loaded)return;inv("save_settings",{settings:{memory_gb:ramGB(),theme:document.documentElement.dataset.theme,close_on_start:on("#swClose"),show_log:on("#swLog"),profile:cur||""}}).catch(e=>toast("Could not save settings: "+e))}
 if(T){profiles=[];added={};off={};cur=null;
-  inv("account").then(a=>{acct=a;showAcct()});
+  inv("account").then(a=>{acct=a;showAcct();face()});
+  inv("update_check").then(v=>{if(!v)return;const b=$("#update");b.textContent="Update to "+v;b.title="Opens the download page in your browser";b.onclick=()=>inv("update_open").catch(e=>toast(String(e)));b.hidden=false}).catch(()=>{});
   const w=T.window.getCurrentWindow();$("#winMin").onclick=()=>w.minimize();$("#winMax").onclick=()=>w.toggleMaximize();$("#winClose").onclick=()=>w.close();
-  inv("get_paths").then(p=>{$("#pathGame").textContent=p.game;$("#pathLogs").textContent=p.logs;$("#pathJava").textContent=p.java});
+  inv("get_paths").then(p=>{$("#pathGame").textContent=p.game;$("#pathLogs").textContent=p.logs;$("#pathJava").textContent=p.java;$("#aboutVer").textContent=`Version ${p.version} · comes with PulseClient ${PULSE}`});
   Promise.all([inv("profiles_list"),inv("load_settings")]).then(([list,s])=>{profiles=list;profiles.forEach(p=>{added[p.id]=[];off[p.id]=new Set()});
     $("#ram").value=s.memory_gb;theme(s.theme);$("#swClose").setAttribute("aria-checked",s.close_on_start);$("#swLog").setAttribute("aria-checked",s.show_log);
     cur=P(s.profile)?s.profile:profiles.length?profiles[0].id:null;ram();show(view,1);loaded=true;

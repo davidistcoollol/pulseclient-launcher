@@ -2,6 +2,7 @@ mod auth;
 mod game;
 mod profiles;
 mod settings;
+mod update;
 
 use settings::Settings;
 use tauri::Manager;
@@ -12,6 +13,7 @@ struct Paths {
     game: String,
     logs: String,
     java: String,
+    version: &'static str,
 }
 
 fn paths() -> (PathBuf, PathBuf, PathBuf) {
@@ -32,7 +34,7 @@ fn save_settings(settings: Settings) -> Result<(), String> {
 #[tauri::command]
 fn get_paths() -> Paths {
     let (g, l, j) = paths();
-    Paths { game: g.display().to_string(), logs: l.display().to_string(), java: j.display().to_string() }
+    Paths { game: g.display().to_string(), logs: l.display().to_string(), java: j.display().to_string(), version: env!("CARGO_PKG_VERSION") }
 }
 
 /// Opens one of our own folders in Explorer. Only fixed names are accepted, never a path from the page.
@@ -72,6 +74,11 @@ fn sign_in_cancel() {
 }
 
 #[tauri::command]
+async fn skin() -> Option<String> {
+    auth::skin().await
+}
+
+#[tauri::command]
 fn sign_out() {
     auth::sign_out();
 }
@@ -105,6 +112,9 @@ pub fn run() {
             sign_in,
             sign_in_cancel,
             sign_out,
+            skin,
+            update::update_check,
+            update::update_open,
             game::launch,
             game::stop_game,
             game::history,

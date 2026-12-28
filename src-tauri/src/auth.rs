@@ -132,6 +132,7 @@ pub async fn sign_in() -> Result<Account, Fail> {
     let result = sign_in_inner().await;
     BUSY.store(false, Ordering::SeqCst);
     let acc = result?;
+    let _ = std::fs::remove_file(skin_path()); // it may be another account now
     save(&acc)?;
     Ok(acc)
 }
@@ -190,7 +191,7 @@ async fn sign_in_inner() -> Result<Account, Fail> {
     finish(&c, &text(&v, "/access_token")?, &text(&v, "/refresh_token")?).await
 }
 
-fn open_browser(url: &str) -> Result<(), Fail> {
+pub fn open_browser(url: &str) -> Result<(), Fail> {
     // no shell involved, so the "&" in the URL stays part of it
     std::process::Command::new("rundll32")
         .args(["url.dll,FileProtocolHandler", url])
@@ -337,7 +338,7 @@ async fn finish(c: &Client, ms_access: &str, ms_refresh: &str) -> Result<Account
         200 => {}
         403 => {
             return Err(Fail::new(
-                "Microsoft and Xbox sign-in worked, but Minecraft sign-in is not open for PulseClient yet: Mojang is still reviewing the launcher.",
+                "Microsoft and Xbox sign-in worked, but Minecraft refused it (error 403). Please try again later.",
             ))
         }
         429 => return Err(Fail::new("Too many sign-ins. Please wait a few minutes.")),
@@ -384,6 +385,43 @@ pub async fn ready(c: &Client) -> Result<Account, Fail> {
     Ok(new)
 }
 
+// ---------- skin (public, needs no sign-in) ----------
+
+fn skin_path() -> PathBuf {
+    settings::data_dir().join("skin.png")
+}
+
+/// The skin of a player as PNG. None if there is no own skin or no connection.
+async fn fetch_skin(c: &Client, uuid: &str) -> Option<Vec<u8>> {
+    let (s, v) = send(c.get(format!("https://sessionserver.mojang.com/session/minecraft/profile/{uuid}"))).await.ok()?;
+    if s != 200 {
+        return None;
+    }
+    let packed = v["properties"].as_array()?.iter().find(|p| p["name"] == "textures")?["value"].as_str()?;
+    let v: Value = serde_json::from_slice(&base64::engine::general_purpose::STANDARD.decode(packed).ok()?).ok()?;
+    // Mojang writes http:// here; only its own texture server is accepted
+    let file = v.pointer("/textures/SKIN/url")?.as_str()?.split_once("://textures.minecraft.net/")?.1;
+    let res = c.get(format!("https://textures.minecraft.net/{file}")).send().await.ok()?;
+    if !res.status().is_success() {
+        return None;
+    }
+    let png = res.bytes().await.ok()?;
+    (png.starts_with(b"\x89PNG") && png.len() < 200_000).then(|| png.to_vec())
+}
+
+/// The skin of the signed-in player as a data URL for the page. Without internet the last one is used.
+pub async fn skin() -> Option<String> {
+    let acc = load()?;
+    let png = match fetch_skin(&download::client(), &acc.uuid).await {
+        Some(p) => {
+            let _ = download::write_atomic(&skin_path(), &p);
+            p
+        }
+        None => std::fs::read(skin_path()).ok()?,
+    };
+    Some(format!("data:image/png;base64,{}", base64::engine::general_purpose::STANDARD.encode(png)))
+}
+
 // ---------- storage (Windows DPAPI) ----------
 
 fn path() -> PathBuf {
@@ -403,6 +441,7 @@ fn save(a: &Account) -> Result<(), Fail> {
 }
 
 pub fn sign_out() {
+    let _ = std::fs::remove_file(skin_path());
     let _ = std::fs::remove_file(path());
 }
 
